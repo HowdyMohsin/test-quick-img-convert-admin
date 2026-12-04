@@ -5,6 +5,8 @@ import { Card, CardHead, Btn, Input, Select, Textarea, Err, Spinner } from '@/co
 
 const TEMPLATES = ['welcome','verify_email','reset_password','password_changed','email_change_notice','payment_submitted','payment_approved','payment_rejected','past_due','subscription_ended'];
 
+const PLACEHOLDERS = ['{name}','{plan}','{reference}','{amount}','{reason}','{date}','{link}','{code}'];
+
 const SAMPLE_DATA: Record<string, string> = {
   code: '123456',
   name: 'Test User',
@@ -24,6 +26,37 @@ function looksLikeHtml(text: string): boolean {
   return /<[a-z][\s\S]*?>/i.test(text);
 }
 
+function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+async function copyToClipboard(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+function MiniBtn({ children, onClick }: any) {
+  return <button type="button" onClick={onClick} className="rounded-lg border border-line bg-soft px-2.5 py-1 text-xs font-semibold text-ink transition hover:bg-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">{children}</button>;
+}
+
 export default function EmailTemplates() {
   const [tpls, setTpls] = React.useState<any[]>([]);
   const [err, setErr] = React.useState<any>(null);
@@ -31,23 +64,83 @@ export default function EmailTemplates() {
   const [msg, setMsg] = React.useState('');
   const [sel, setSel] = React.useState('welcome');
   const [form, setForm] = React.useState({ subject:'', body:'' });
+  const [uploadFile, setUploadFile] = React.useState<{ name: string; size: number } | null>(null);
+  const [uploadErr, setUploadErr] = React.useState('');
+  const [dragOver, setDragOver] = React.useState(false);
+  const [copiedCode, setCopiedCode] = React.useState(false);
+  const [copiedBody, setCopiedBody] = React.useState(false);
+  const fileRef = React.useRef<HTMLInputElement>(null);
+
   const load = () => { setLoading(true); get('/admin/settings/email-templates').then((j:any)=>setTpls(j.items||j.templates||[])).catch(setErr).finally(()=>setLoading(false)); };
   React.useEffect(load, []);
-  React.useEffect(()=>{ const t = tpls.find((x:any)=>x.key===sel); if (t) setForm({ subject: t.subject||'', body: t.body||'' }); }, [sel, tpls]);
+  React.useEffect(()=>{ const t = tpls.find((x:any)=>x.key===sel); if (t) setForm({ subject: t.subject||'', body: t.body||'' }); setUploadFile(null); setUploadErr(''); }, [sel, tpls]);
+
+  const readUpload = (file: File | undefined | null) => {
+    if (!file) return;
+    if (!/\.(html?|txt)$/i.test(file.name)) { setUploadErr('Please choose an .html or .txt file.'); return; }
+    setUploadErr('');
+    const reader = new FileReader();
+    reader.onload = () => { setForm((f) => ({ ...f, body: String(reader.result || '') })); setUploadFile({ name: file.name, size: file.size }); };
+    reader.onerror = () => setUploadErr('Could not read that file. Please try again.');
+    reader.readAsText(file);
+  };
+
   const saveTpl = async () => { try { await patch(`/admin/settings/email-templates/${sel}`, form); setMsg(`Template "${sel}" saved.`); load(); } catch(e:any){ setErr(e); } };
+
+  const copyCode = async () => { if (await copyToClipboard(SAMPLE_DATA.code)) { setCopiedCode(true); setTimeout(() => setCopiedCode(false), 1500); } };
+  const copyBody = async () => { if (await copyToClipboard(form.body)) { setCopiedBody(true); setTimeout(() => setCopiedBody(false), 1500); } };
+
   const previewSubject = fillPlaceholders(form.subject);
   const previewBody = fillPlaceholders(form.body);
   const bodyIsHtml = looksLikeHtml(previewBody);
+  const hasCode = form.body.includes('{code}');
+
   return <>
     {msg && <p className="mb-3 rounded-[12px] bg-green-50 p-3 text-sm font-medium text-green-800">{msg}</p>}
     {err && <div className="mb-3"><Err error={err} onRetry={load} /></div>}
     {loading ? <Spinner /> : <div className="grid items-start gap-4 lg:grid-cols-2">
       <Card><CardHead title="Message editor" sub="Placeholders: {name} {plan} {reference} {amount} {reason} {date} {link} {code}" />
-        <div className="space-y-3 p-5">
+        <div className="space-y-4 p-5">
           <Select label="Template" value={sel} onChange={(e:any)=>setSel(e.target.value)}>{TEMPLATES.map(t=><option key={t} value={t}>{t.replace(/_/g,' ')}</option>)}</Select>
           <Input label="Subject" value={form.subject} onChange={(e:any)=>setForm({...form,subject:e.target.value})} />
-          <Textarea label="Body" rows={10} value={form.body} onChange={(e:any)=>setForm({...form,body:e.target.value})} />
-          <p className="text-xs text-muted">Available placeholders: {'{name} {plan} {reference} {amount} {reason} {date} {link} {code}'}</p>
+          <div>
+            <span className="mb-1 block text-sm font-medium text-ink">Upload HTML file</span>
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => fileRef.current?.click()}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileRef.current?.click(); } }}
+              onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={(e) => { e.preventDefault(); setDragOver(false); readUpload(e.dataTransfer.files?.[0]); }}
+              className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-[12px] border-2 border-dashed px-4 py-6 text-center transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${dragOver ? 'border-primary bg-indigo-50' : 'border-line bg-soft hover:border-primary'}`}
+            >
+              <svg className="h-6 w-6 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
+              </svg>
+              {uploadFile ? <>
+                <p className="text-sm font-semibold text-ink">{uploadFile.name}</p>
+                <p className="text-xs text-muted">{formatBytes(uploadFile.size)} — loaded into the body below. Click or drop another file to replace it.</p>
+              </> : <>
+                <p className="text-sm font-semibold text-ink">Drop an HTML file here or click to browse</p>
+                <p className="text-xs text-muted">.html or .txt — the file contents replace the body below. You can still edit the text afterwards.</p>
+              </>}
+              <input ref={fileRef} type="file" accept=".html,.htm,.txt,text/html,text/plain" className="hidden" onChange={(e) => { readUpload(e.target.files?.[0]); e.target.value = ''; }} />
+            </div>
+            {uploadErr && <p className="mt-1.5 text-xs font-medium text-danger">{uploadErr}</p>}
+          </div>
+          <div>
+            <div className="mb-1 flex items-center justify-between">
+              <span className="text-sm font-medium text-ink">Body</span>
+              <MiniBtn onClick={copyBody}>{copiedBody ? 'Copied' : 'Copy body'}</MiniBtn>
+            </div>
+            <Textarea label="" rows={12} value={form.body} onChange={(e:any)=>setForm({...form,body:e.target.value})} />
+            <p className="mt-1 text-right text-xs text-muted">{form.body.length.toLocaleString()} characters</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-muted">Available placeholders:</span>
+            {PLACEHOLDERS.map((p) => <code key={p} className="rounded-md bg-soft px-1.5 py-0.5 font-mono text-xs text-ink">{p}</code>)}
+          </div>
           <Btn onClick={saveTpl}>Save template</Btn></div></Card>
       <Card><CardHead title="Live preview" sub="What the user will receive — updates as you type" />
         <div className="bg-slate-100 p-4 sm:p-5">
@@ -63,6 +156,10 @@ export default function EmailTemplates() {
               : <p className="italic text-muted">(Empty body)</p>}
             </div>
           </div>
+          {hasCode && <div className="mt-3 flex items-center gap-2">
+            <MiniBtn onClick={copyCode}>{copiedCode ? 'Copied' : 'Copy code'}</MiniBtn>
+            <span className="text-xs text-muted">Copies the sample verification code shown above.</span>
+          </div>}
           <p className="mt-3 text-xs text-muted">Preview uses sample data: code 123456, name Test User, plan Pro, reference REF-1234, amount $9.00, reason Welcome, date today.</p>
         </div></Card>
     </div>}
