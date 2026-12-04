@@ -10,11 +10,12 @@ export default function EmailSettings() {
   const [s, setS] = React.useState<any>({}); const [tpls, setTpls] = React.useState<any[]>([]);
   const [err, setErr] = React.useState<any>(null); const [loading, setLoading] = React.useState(true); const [msg, setMsg] = React.useState('');
   const [sel, setSel] = React.useState('welcome'); const [form, setForm] = React.useState({ subject:'', body:'' });
+  const [testTo, setTestTo] = React.useState('');
   const load = () => { setLoading(true); Promise.all([get('/admin/settings').then((j:any)=>setS(j.settings||j)), get('/admin/settings/email-templates').then((j:any)=>setTpls(j.items||j.templates||[])).catch(()=>{})]).catch(setErr).finally(()=>setLoading(false)); };
   React.useEffect(load, []);
   React.useEffect(()=>{ const t = tpls.find((x:any)=>x.key===sel); if (t) setForm({ subject: t.subject||'', body: t.body||'' }); }, [sel, tpls]);
   const saveSmtp = async () => { try { await patch('/admin/settings', { smtp_host: s.smtp_host, smtp_port: s.smtp_port, smtp_user: s.smtp_user, smtp_from: s.smtp_from }); setMsg('SMTP settings saved.'); } catch(e:any){ setErr(e); } };
-  const smtpCheck = async () => { try { const j:any = await post('/admin/settings/smtp-check', {}); setMsg(j.message || 'A check message was sent to your own admin address.'); } catch(e:any){ setErr(e); } };
+  const smtpCheck = async () => { try { const j:any = await post('/admin/settings/email/test', testTo.trim() ? { to_email: testTo.trim() } : {}); setMsg(j.to ? `A check message was sent to ${j.to}.` : 'A check message was sent.'); } catch(e:any){ setErr(e); } };
   const saveTpl = async () => { try { await patch(`/admin/settings/email-templates/${sel}`, form); setMsg(`Template "${sel}" saved.`); load(); } catch(e:any){ setErr(e); } };
   return <>
     {msg && <p className="mb-3 rounded-[12px] bg-green-50 p-3 text-sm font-medium text-green-800">{msg}</p>}
@@ -25,8 +26,9 @@ export default function EmailSettings() {
         <Input label="SMTP port" type="number" value={s.smtp_port||587} onChange={(e:any)=>setS({...s,smtp_port:Number(e.target.value)})} /></div>
         <Input label="SMTP user" value={s.smtp_user||''} onChange={(e:any)=>setS({...s,smtp_user:e.target.value})} />
         <Input label="From address" type="email" value={s.smtp_from||''} onChange={(e:any)=>setS({...s,smtp_from:e.target.value})} />
+        <Input label="Send test to (optional)" type="email" placeholder="Leave empty to use your own admin address" value={testTo} onChange={(e:any)=>setTestTo(e.target.value)} />
         <div className="flex gap-2"><Btn onClick={saveSmtp}>Save SMTP</Btn><Btn variant="secondary" onClick={smtpCheck}>Send SMTP check email</Btn></div>
-        <p className="text-xs text-muted">The check sends a real message to your own admin address.</p></div></Card>
+        <p className="text-xs text-muted">The check sends a real message. Leave the address empty to send to your own admin address.</p></div></Card>
       <Card><CardHead title="Message editor" sub="Placeholders: {name} {plan} {reference} {amount} {reason} {date} {link}" />
         <div className="space-y-3 p-5">
           <Select label="Template" value={sel} onChange={(e:any)=>setSel(e.target.value)}>{TEMPLATES.map(t=><option key={t} value={t}>{t.replace(/_/g,' ')}</option>)}</Select>
