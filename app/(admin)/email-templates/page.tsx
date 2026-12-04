@@ -1,7 +1,7 @@
 'use client';
 import React from 'react';
-import { get, patch } from '@/lib/api';
-import { Card, CardHead, Btn, Input, Select, Textarea, Err, Spinner } from '@/components/ui';
+import { get, patch, del } from '@/lib/api';
+import { Card, CardHead, Btn, Input, Select, Textarea, Err, Spinner, Modal } from '@/components/ui';
 
 const TEMPLATES: { key: string; label: string }[] = [
   { key: 'welcome', label: 'Welcome' },
@@ -82,6 +82,7 @@ export default function EmailTemplates() {
   const [dragOver, setDragOver] = React.useState(false);
   const [copiedCode, setCopiedCode] = React.useState(false);
   const [copiedBody, setCopiedBody] = React.useState(false);
+  const [deleteConfirm, setDeleteConfirm] = React.useState(false);
   const fileRef = React.useRef<HTMLInputElement>(null);
 
   const load = () => { setLoading(true); get('/admin/settings/email').then((j:any)=>setTpls(j.items||j.templates||[])).catch(setErr).finally(()=>setLoading(false)); };
@@ -99,6 +100,20 @@ export default function EmailTemplates() {
   };
 
   const saveTpl = async () => { try { await patch('/admin/settings/email', { templates: [{ key: sel, subject: form.subject, body: form.body }] }); setMsg(`Template "${sel}" saved.`); load(); } catch(e:any){ setErr(e); } };
+
+  // Delete the selected template. The backend saves its current
+  // version first, so it can be restored from Settings → Email.
+  const deleteTpl = async () => {
+    setDeleteConfirm(false);
+    try {
+      await del(`/admin/settings/email-templates/${sel}`);
+      setMsg(`Template "${sel}" deleted. Its previous version was saved — restore it from Settings → Email.`);
+      const remaining = tpls.filter((x:any)=>x.key!==sel);
+      setSel(remaining.length ? remaining[0].key : 'welcome');
+      setForm({ subject:'', body:'' });
+      load();
+    } catch(e:any){ setErr(e); }
+  };
 
   const copyCode = async () => { if (await copyToClipboard(SAMPLE_DATA.code)) { setCopiedCode(true); setTimeout(() => setCopiedCode(false), 1500); } };
   const copyBody = async () => { if (await copyToClipboard(form.body)) { setCopiedBody(true); setTimeout(() => setCopiedBody(false), 1500); } };
@@ -154,7 +169,10 @@ export default function EmailTemplates() {
             <span className="text-xs text-muted">Available placeholders:</span>
             {PLACEHOLDERS.map((p) => <code key={p} className="rounded-md bg-soft px-1.5 py-0.5 font-mono text-xs text-ink">{p}</code>)}
           </div>
-          <Btn onClick={saveTpl}>Save template</Btn></div></Card>
+          <div className="flex flex-wrap items-center gap-3">
+            <Btn onClick={saveTpl}>Save template</Btn>
+            <Btn variant="danger" onClick={()=>setDeleteConfirm(true)}>Delete template</Btn>
+          </div></div></Card>
       <Card><CardHead title="Live preview" sub="What the user will receive — updates as you type" />
         <div className="bg-slate-100 p-4 sm:p-5">
           <div className="overflow-hidden rounded-[12px] border border-line bg-white shadow-sm">
@@ -176,5 +194,12 @@ export default function EmailTemplates() {
           <p className="mt-3 text-xs text-muted">Preview uses sample data: code 123456, name Test User, plan Pro, reference REF-1234, amount $9.00, reason Welcome, date today.</p>
         </div></Card>
     </div>}
+    <Modal open={deleteConfirm} onClose={()=>setDeleteConfirm(false)} title="Delete template?">
+      <p className="text-sm text-ink">Delete template &ldquo;{sel}&rdquo;? Its current version is saved first, so you can restore it from Settings → Email.</p>
+      <div className="mt-4 flex justify-end gap-2">
+        <Btn variant="secondary" onClick={()=>setDeleteConfirm(false)}>Cancel</Btn>
+        <Btn variant="danger" onClick={deleteTpl}>Delete template</Btn>
+      </div>
+    </Modal>
   </>;
 }

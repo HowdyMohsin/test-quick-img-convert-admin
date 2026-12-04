@@ -1,7 +1,7 @@
 'use client';
 import React from 'react';
-import { get, post, patch } from '@/lib/api';
-import { Card, CardHead, Btn, Input, Err, Spinner, Badge } from '@/components/ui';
+import { get, post, patch, del } from '@/lib/api';
+import { Card, CardHead, Btn, Input, Err, Spinner, Badge, Modal } from '@/components/ui';
 
 // Only ONE provider is active at a time — SMTP or Resend (owner order).
 // The selector at the top saves the choice immediately (PATCH
@@ -27,6 +27,25 @@ const RESEND_KEYS = ['resend_api_key', 'resend_from'];
 const OTP_KEYS = ['otp_verification_length', 'otp_reset_length'];
 const OTP_DEFAULTS: Record<string, number> = { otp_verification_length: 6, otp_reset_length: 8 };
 const SECRET_KEYS = ['smtp_password', 'resend_api_key'];
+
+// Sample data for the template preview in the Templates section —
+// the same sample data the Email Templates page preview uses.
+const SAMPLE_DATA: Record<string, string> = {
+  code: '123456',
+  name: 'Test User',
+  plan: 'Pro',
+  reference: 'REF-1234',
+  amount: '$9.00',
+  reason: 'Welcome',
+  date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+  link: '#',
+};
+function fillPlaceholders(text: string): string {
+  return (text || '').replace(/\{(\w+)\}/g, (_m, key: string) => SAMPLE_DATA[key] ?? `{${key}}`);
+}
+function looksLikeHtml(text: string): boolean {
+  return /<[a-z][\s\S]*?>/i.test(text || '');
+}
 
 function EyeIcon({ off }: { off?: boolean }) {
   return off ? (
@@ -56,6 +75,21 @@ export default function EmailSettings() {
   const [testTo, setTestTo] = React.useState('');
   const [testMsg, setTestMsg] = React.useState('');
   const [testErr, setTestErr] = React.useState<any>(null);
+  // Templates — managed by NAME in this tab (owner order). The Email
+  // Templates page is a separate thing (it edits code); this section
+  // only adds/deletes template names and shows each template's saved
+  // versions with a Restore button. No security is added here — Settings
+  // security comes at the very end, after all tests are complete.
+  const [tpls, setTpls] = React.useState<any[]>([]);
+  const [newKey, setNewKey] = React.useState('');
+  const [tplMsg, setTplMsg] = React.useState('');
+  const [tplErr, setTplErr] = React.useState<any>(null);
+  const [selTpl, setSelTpl] = React.useState<string | null>(null);
+  const [openKey, setOpenKey] = React.useState<string | null>(null);
+  const [versions, setVersions] = React.useState<Record<string, any[]>>({});
+  const [versionsLoading, setVersionsLoading] = React.useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = React.useState<string | null>(null);
+  const [restoringId, setRestoringId] = React.useState<number | null>(null);
 
   const load = () => {
     setLoading(true); setErr(null);
@@ -83,6 +117,7 @@ export default function EmailSettings() {
       // "resend"); anything else — including the key being absent before
       // the backend lands — falls back to SMTP.
       setProvider(src.email_provider === 'resend' ? 'resend' : 'smtp');
+      setTpls((j as any).templates || (j as any).items || []);
       setS(vals); setLoaded(vals); setSaved(stored);
     }).catch(setErr).finally(()=>setLoading(false));
   };
@@ -172,6 +207,75 @@ export default function EmailSettings() {
     } catch(e:any){ setTestErr(e); }
   };
 
+  // Templates: refresh only the template list (not the whole page), so
+  // unsaved provider / code-length edits above are never clobbered.
+  const refreshTpls = () => {
+    get('/admin/settings/email').then((j:any)=>setTpls(j.templates || j.items || [])).catch(setTplErr);
+  };
+  // The selected template is shown at the START of the list bar below.
+  // The display order is computed from the selection only — expanding
+  // a row never changes or reorders the list.
+  const displayedTpls = React.useMemo(() => {
+    if (!selTpl) return tpls;
+    const sel = tpls.find((t:any)=>t.key===selTpl);
+    if (!sel) return tpls;
+    return [sel, ...tpls.filter((t:any)=>t.key!==selTpl)];
+  }, [tpls, selTpl]);
+  const loadVersions = async (key: string) => {
+    if (versions[key]) return;
+    setVersionsLoading(key);
+    try {
+      const j:any = await get(`/admin/settings/email-templates/${key}/versions`);
+      setVersions((prev)=>({ ...prev, [key]: j.versions || j.items || [] }));
+    } catch (e:any) {
+      // 404 = no versions saved for this template yet — not an error.
+      if (e && e.status === 404) setVersions((prev)=>({ ...prev, [key]: [] }));
+      else setTplErr(e);
+    } finally { setVersionsLoading(null); }
+  };
+  const toggleRow = (key: string) => {
+    const next = openKey === key ? null : key;
+    setOpenKey(next);
+    if (next) loadVersions(key);
+  };
+  const addTpl = async () => {
+    setTplErr(null); setTplMsg('');
+    const key = newKey.trim().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
+    if (!key) { setTplErr({ message: 'Enter a template name.' }); return; }
+    if (tpls.some((t:any)=>t.key === key)) { setTplErr({ message: `A template named "${key}" already exists.` }); return; }
+    try {
+      await patch('/admin/settings/email', { templates: [{ key, subject: '', body: '' }] });
+      setNewKey('');
+      setTplMsg(`Template "${key}" added. Add its code on the Email Templates page.`);
+      refreshTpls();
+    } catch(e:any){ setTplErr(e); }
+  };
+  const deleteTpl = async (key: string) => {
+    setTplErr(null); setTplMsg('');
+    try {
+      await del(`/admin/settings/email-templates/${key}`);
+      if (selTpl === key) setSelTpl(null);
+      if (openKey === key) setOpenKey(null);
+      setDeleteTarget(null);
+      setTplMsg(`Template "${key}" deleted. Its previous version was saved — restore it from the versions list.`);
+      refreshTpls();
+    } catch(e:any){ setDeleteTarget(null); setTplErr(e); }
+  };
+  const restoreVersion = async (key: string, versionId: number) => {
+    setTplErr(null); setTplMsg('');
+    setRestoringId(versionId);
+    try {
+      await post(`/admin/settings/email-templates/${key}/versions/${versionId}/restore`, {});
+      setTplMsg(`Template "${key}" restored from the saved version.`);
+      refreshTpls();
+      // Re-fetch this key's versions so the list shows the restore too.
+      try {
+        const j:any = await get(`/admin/settings/email-templates/${key}/versions`);
+        setVersions((prev)=>({ ...prev, [key]: j.versions || j.items || [] }));
+      } catch { /* no versions left to list */ }
+    } catch(e:any){ setTplErr(e); } finally { setRestoringId(null); }
+  };
+
   const eyeButton = (show: boolean, onToggle: () => void, label: string) => (
     <button type="button" aria-label={label} onClick={onToggle} className="p-1 text-muted transition-colors hover:text-ink">
       <EyeIcon off={show} />
@@ -237,6 +341,94 @@ export default function EmailSettings() {
         <div className="flex items-center gap-3"><Btn onClick={saveOtp}>Save code lengths</Btn>{otpMsg && <p className="text-sm font-medium text-green-800">{otpMsg}</p>}</div>
         {otpErr && <p role="alert" className="text-sm font-medium text-danger">{otpErr.message || 'Could not save code lengths.'}</p>}
       </div></Card>
+      <Card><CardHead title="Templates" sub="Manage template names here. Add a name, or delete a template — its previous version is saved first, so you can restore it below. The code itself is edited on the Email Templates page." /><div className="space-y-3 p-5">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-[220px] flex-1"><Input label="Template name" value={newKey} onChange={(e:any)=>setNewKey(e.target.value)} placeholder="e.g. welcome_reminder" /></div>
+          <Btn onClick={addTpl}>Add template</Btn>
+        </div>
+        <p className="text-xs text-muted">Names use lowercase letters, numbers and underscores. A new template starts empty — add its code on the Email Templates page.</p>
+        {tplMsg && <p className="text-sm font-medium text-green-800">{tplMsg}</p>}
+        {tplErr && <p role="alert" className="text-sm font-medium text-danger">{tplErr.message || 'Could not save the template.'}</p>}
+        {tpls.length === 0 ? (
+          <p className="text-sm text-muted">No templates yet. Add a template name above.</p>
+        ) : (
+          <div className="space-y-2">
+            {displayedTpls.map((t:any)=>{
+              const previewSubject = fillPlaceholders(t.subject);
+              const previewBody = fillPlaceholders(t.body);
+              const bodyIsHtml = looksLikeHtml(previewBody);
+              return (
+              <div key={t.key} className="overflow-hidden rounded-[12px] border border-line">
+                <div className="flex items-center gap-2 bg-soft px-3 py-2.5">
+                  <button type="button" aria-label={openKey===t.key ? 'Collapse template' : 'Expand template'} onClick={()=>toggleRow(t.key)} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink transition hover:bg-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: openKey===t.key ? 'rotate(180deg)' : 'none', transition: 'transform 150ms' }}><path d="m6 9 6 6 6-6" /></svg>
+                  </button>
+                  <button type="button" onClick={()=>setSelTpl(t.key)} className="min-w-0 flex-1 text-left text-sm font-semibold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded">
+                    {t.key}
+                    {selTpl===t.key && <span className="ml-2 rounded-md bg-indigo-100 px-1.5 py-0.5 text-xs font-semibold text-primary">Selected</span>}
+                  </button>
+                  <button type="button" onClick={()=>setDeleteTarget(t.key)} className="shrink-0 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-danger transition hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">Delete</button>
+                </div>
+                {openKey===t.key && (
+                  <div className="space-y-4 border-t border-line p-4">
+                    <div className="grid gap-4 lg:grid-cols-2">
+                      <div>
+                        <p className="mb-1 text-sm font-medium text-ink">Code</p>
+                        <p className="mb-1 text-xs text-muted">Subject: {t.subject || <span className="italic">(No subject)</span>}</p>
+                        <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-[12px] bg-soft p-3 font-mono text-xs text-ink">{t.body || '(Empty body)'}</pre>
+                      </div>
+                      <div>
+                        <p className="mb-1 text-sm font-medium text-ink">Preview</p>
+                        <div className="rounded-[12px] border border-line bg-white px-4 py-3">
+                          <p className="text-xs text-muted">To: Test User &lt;test@example.com&gt;</p>
+                          <p className="mt-1 text-base font-semibold text-ink">{previewSubject || <span className="font-normal italic text-muted">(No subject)</span>}</p>
+                          <div className="mt-2 text-sm leading-relaxed text-ink">
+                            {previewBody ? (bodyIsHtml
+                              ? <div dangerouslySetInnerHTML={{ __html: previewBody }} />
+                              : <div className="whitespace-pre-wrap">{previewBody}</div>)
+                            : <p className="italic text-muted">(Empty body)</p>}
+                          </div>
+                        </div>
+                        <p className="mt-2 text-xs text-muted">Preview uses sample data: code 123456, name Test User, plan Pro, reference REF-1234, amount $9.00, reason Welcome, date today.</p>
+                      </div>
+                    </div>
+                    <div>
+                      <p className="mb-2 text-sm font-medium text-ink">Saved versions</p>
+                      {versionsLoading===t.key ? (
+                        <p className="text-sm text-muted">Loading versions…</p>
+                      ) : (versions[t.key] === undefined ? (
+                        <p className="text-sm text-muted">Loading versions…</p>
+                      ) : versions[t.key].length === 0 ? (
+                        <p className="text-sm text-muted">No saved versions yet. A version is saved when this template is changed or deleted.</p>
+                      ) : (
+                        <div className="space-y-2">
+                          {versions[t.key].map((v:any)=>(
+                            <div key={v.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-line px-3 py-2">
+                              <span className="text-sm font-semibold text-ink">Version {v.version}</span>
+                              <Badge tone={v.action==='deleted' ? 'danger' : 'soft'}>{v.action}</Badge>
+                              <span className="text-xs text-muted">{v.created_at ? new Date(v.created_at).toLocaleString() : ''}</span>
+                              <span className="min-w-0 flex-1 truncate text-xs text-muted">{v.subject || '(No subject)'}</span>
+                              <Btn variant="secondary" disabled={restoringId===v.id} onClick={()=>restoreVersion(t.key, v.id)}>{restoringId===v.id ? 'Restoring…' : 'Restore'}</Btn>
+                            </div>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+              );
+            })}
+          </div>
+        )}
+      </div></Card>
+      <Modal open={deleteTarget !== null} onClose={()=>setDeleteTarget(null)} title="Delete template?">
+        <p className="text-sm text-ink">Delete template &ldquo;{deleteTarget}&rdquo;? Its current version is saved first, so you can restore it from the versions list.</p>
+        <div className="mt-4 flex justify-end gap-2">
+          <Btn variant="secondary" onClick={()=>setDeleteTarget(null)}>Cancel</Btn>
+          <Btn variant="danger" onClick={()=>deleteTarget && deleteTpl(deleteTarget)}>Delete template</Btn>
+        </div>
+      </Modal>
     </div>}
   </>;
 }
