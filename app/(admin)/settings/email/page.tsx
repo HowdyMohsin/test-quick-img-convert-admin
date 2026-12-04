@@ -213,15 +213,9 @@ export default function EmailSettings() {
   const refreshTpls = () => {
     get('/admin/settings/email').then((j:any)=>setTpls(j.templates || j.items || [])).catch(setTplErr);
   };
-  // The selected template is shown at the START of the list bar below.
-  // The display order is computed from the selection only — expanding
-  // a row never changes or reorders the list.
-  const displayedTpls = React.useMemo(() => {
-    if (!selTpl) return tpls;
-    const sel = tpls.find((t:any)=>t.key===selTpl);
-    if (!sel) return tpls;
-    return [sel, ...tpls.filter((t:any)=>t.key!==selTpl)];
-  }, [tpls, selTpl]);
+  // The template list is always rendered in its natural (backend) order.
+  // Clicking a row only toggles its dropdown — it never reorders the list.
+
   const loadVersions = async (key: string) => {
     if (versions[key]) return;
     setVersionsLoading(key);
@@ -358,7 +352,7 @@ export default function EmailSettings() {
           <p className="text-sm text-muted">No templates yet. Add a template name above.</p>
         ) : (
           <div className="space-y-2">
-            {displayedTpls.map((t:any)=>{
+            {tpls.map((t:any)=>{
               const previewSubject = fillPlaceholders(t.subject);
               const previewBody = fillPlaceholders(t.body);
               const bodyIsHtml = looksLikeHtml(previewBody);
@@ -368,7 +362,7 @@ export default function EmailSettings() {
                   <button type="button" aria-label={openKey===t.key ? 'Collapse template' : 'Expand template'} onClick={()=>toggleRow(t.key)} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink transition hover:bg-slate-200 dark:hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: openKey===t.key ? 'rotate(180deg)' : 'none', transition: 'transform 150ms' }}><path d="m6 9 6 6 6-6" /></svg>
                   </button>
-                  <button type="button" onClick={()=>setSelTpl(t.key)} className="min-w-0 flex-1 text-left text-sm font-semibold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded">
+                  <button type="button" onClick={()=>{ setSelTpl(t.key); toggleRow(t.key); }} className="min-w-0 flex-1 text-left text-sm font-semibold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded">
                     {t.key}
                     {selTpl===t.key && <span className="ml-2 rounded-md bg-indigo-100 dark:bg-indigo-900/60 px-1.5 py-0.5 text-xs font-semibold text-primary">Selected</span>}
                   </button>
