@@ -330,7 +330,7 @@ export default function EmailSettings() {
         {providerErr && <p role="alert" className="text-sm font-medium text-danger">{providerErr.message || 'Could not switch provider.'}</p>}
       </div></Card>
       {provider === 'smtp' && <Card><CardHead title="SMTP" sub="Standard mail server settings for verification, resets, receipts and grace notices." action={activeBadge} /><div className="space-y-3 p-5">
-        <div className="grid grid-cols-2 gap-3"><Input label="SMTP host" value={s.smtp_host || ''} onChange={(e:any)=>setS({...s, smtp_host: e.target.value})} placeholder="smtp.gmail.com" />
+        <div className="grid grid-cols-2 gap-3"><Input label="SMTP host" value={s.smtp_host || ''} onChange={(e:any)=>setS({...s, smtp_host: e.target.value})} placeholder="smtp.example.com" />
         <Input label="SMTP port" type="number" value={s.smtp_port ?? ''} onChange={(e:any)=>setS({...s, smtp_port: e.target.value})} placeholder="587" /></div>
         <Input label="SMTP user" value={s.smtp_user || ''} onChange={(e:any)=>setS({...s, smtp_user: e.target.value})} />
         <Input label={secretLabel('SMTP password', 'smtp_password')} type={showPw ? 'text' : 'password'} placeholder="Not set" value={s.smtp_password || ''} onChange={(e:any)=>setS({...s, smtp_password: e.target.value})} action={eyeButton(showPw, ()=>setShowPw(!showPw), showPw ? 'Hide SMTP password' : 'Show SMTP password')} />
