@@ -5,10 +5,11 @@ import { usePathname } from 'next/navigation';
 
 // Settings sections live as horizontal top tabs inside Settings (the
 // sidebar only links to Settings itself). Danger zone is kept as a tab
-// so the page stays reachable.
+// so the page stays reachable. Legal pages is unlinked from Settings
+// (owner order) — the route still works at /settings/legal if opened
+// directly; it just has no tab any more.
 const TABS = [
   { label: 'General', href: '/settings/general' },
-  { label: 'Legal pages', href: '/settings/legal' },
   { label: 'Email', href: '/settings/email' },
   { label: 'Limits and retention', href: '/settings/limits' },
   { label: 'Danger zone', href: '/settings/danger' },

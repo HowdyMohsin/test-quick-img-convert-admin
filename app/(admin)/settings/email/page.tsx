@@ -1,63 +1,158 @@
 'use client';
 import React from 'react';
 import { get, post, patch } from '@/lib/api';
-import { Card, CardHead, Btn, Input, Err, Spinner } from '@/components/ui';
+import { Card, CardHead, Btn, Input, Err, Spinner, Badge } from '@/components/ui';
 
 // Email provider settings, editable in the admin panel — no env vars.
-// The backend GET /admin/settings/email returns these keys and PATCH
-// /admin/settings/email saves them. Masked secrets ("********") are
-// never sent back unchanged; the backend keeps the stored value.
-const EMAIL_KEYS = ['smtp_host', 'smtp_port', 'smtp_user', 'smtp_password', 'smtp_from', 'resend_api_key', 'resend_from'];
+// SMTP and Resend are two SEPARATE providers: each has its own card and
+// its own Save button, and each Save sends ONLY its own section's fields
+// (the backend PATCH is a partial update; empty or masked values are
+// ignored server-side, so an unchanged secret is never overwritten).
+//
+// The form starts EMPTY by design (owner order): the backend GET returns
+// empty strings for every value and never returns a stored secret. A
+// stored secret is signalled by the backend either as the masked value
+// "********" or as a "<key>_set" boolean; either way the field shows the
+// dots plus a "Saved" badge, and the masked value is never sent back.
+const SMTP_KEYS = ['smtp_host', 'smtp_port', 'smtp_user', 'smtp_password', 'smtp_from'];
+const RESEND_KEYS = ['resend_api_key', 'resend_from'];
 const SECRET_KEYS = ['smtp_password', 'resend_api_key'];
 const MASKED = '********';
+
+function EyeIcon({ off }: { off?: boolean }) {
+  return off ? (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" /><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" /><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
+  ) : (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
+  );
+}
 
 export default function EmailSettings() {
   const [s, setS] = React.useState<any>({});
   const [loaded, setLoaded] = React.useState<any>({});
+  const [saved, setSaved] = React.useState<any>({}); // secret keys known to be stored
+  const [showPw, setShowPw] = React.useState(false);
+  const [showKey, setShowKey] = React.useState(false);
   const [err, setErr] = React.useState<any>(null);
   const [loading, setLoading] = React.useState(true);
-  const [msg, setMsg] = React.useState('');
-  const [saveErr, setSaveErr] = React.useState<any>(null);
+  const [smtpMsg, setSmtpMsg] = React.useState('');
+  const [smtpErr, setSmtpErr] = React.useState<any>(null);
+  const [resendMsg, setResendMsg] = React.useState('');
+  const [resendErr, setResendErr] = React.useState<any>(null);
   const [testTo, setTestTo] = React.useState('');
+  const [testMsg, setTestMsg] = React.useState('');
+  const [testErr, setTestErr] = React.useState<any>(null);
+
   const load = () => {
     setLoading(true); setErr(null);
     get('/admin/settings/email').then((j:any)=>{
-      const src = { ...(j.smtp || {}), ...(j.settings || {}), ...j };
+      const src = { ...(j.smtp || {}), ...(j.resend || {}), ...(j.settings || {}), ...j };
       const vals: any = {};
-      for (const k of EMAIL_KEYS) vals[k] = src[k] ?? '';
-      setS(vals); setLoaded(vals);
+      for (const k of [...SMTP_KEYS, ...RESEND_KEYS]) vals[k] = src[k] ?? '';
+      const stored: any = {};
+      for (const k of SECRET_KEYS) {
+        if (vals[k] === MASKED || src[k + '_set'] === true) { stored[k] = true; vals[k] = MASKED; }
+      }
+      setS(vals); setLoaded(vals); setSaved(stored);
     }).catch(setErr).finally(()=>setLoading(false));
   };
   React.useEffect(load, []);
-  const save = async () => {
-    setSaveErr(null); setMsg('');
-    try {
-      const body: any = {};
-      for (const k of EMAIL_KEYS) {
-        if (SECRET_KEYS.includes(k) && s[k] === MASKED && loaded[k] === MASKED) continue;
-        body[k] = k === 'smtp_port' ? Number(s[k] || 587) : (s[k] ?? '');
-      }
-      await patch('/admin/settings/email', body);
-      setMsg('Email settings saved.');
-      load();
-    } catch(e:any){ setSaveErr(e); }
+
+  // Body for one section only: skip empty values and skip a masked secret
+  // that was not changed (sending it back would overwrite the stored one).
+  const sectionBody = (keys: string[]) => {
+    const body: any = {};
+    for (const k of keys) {
+      const v = s[k];
+      if (v === undefined || v === null || v === '') continue;
+      if (SECRET_KEYS.includes(k) && v === MASKED && loaded[k] === MASKED) continue;
+      body[k] = k === 'smtp_port' ? Number(v) : v;
+    }
+    return body;
   };
-  const smtpCheck = async () => { try { const j:any = await post('/admin/settings/email/test', testTo.trim() ? { to_email: testTo.trim() } : {}); setMsg(j.to ? `A check message was sent to ${j.to}.` : 'A check message was sent.'); } catch(e:any){ setErr(e); } };
+  // After a successful save, update what we know locally instead of
+  // reloading: a saved secret goes back to the masked value + "Saved"
+  // badge, so the key does not look empty right after saving.
+  const markSaved = (keys: string[], body: any) => {
+    const nextLoaded = { ...loaded };
+    const nextS = { ...s };
+    const nextSaved = { ...saved };
+    for (const k of keys) {
+      if (k in body) {
+        if (SECRET_KEYS.includes(k)) { nextLoaded[k] = MASKED; nextS[k] = MASKED; nextSaved[k] = true; }
+        else nextLoaded[k] = body[k];
+      }
+    }
+    setLoaded(nextLoaded); setS(nextS); setSaved(nextSaved);
+  };
+
+  const saveSmtp = async () => {
+    setSmtpErr(null); setSmtpMsg('');
+    try {
+      const body = sectionBody(SMTP_KEYS);
+      await patch('/admin/settings/email', body);
+      markSaved(SMTP_KEYS, body);
+      setSmtpMsg('SMTP settings saved.');
+    } catch(e:any){ setSmtpErr(e); }
+  };
+  const saveResend = async () => {
+    setResendErr(null); setResendMsg('');
+    try {
+      const body = sectionBody(RESEND_KEYS);
+      await patch('/admin/settings/email', body);
+      markSaved(RESEND_KEYS, body);
+      setResendMsg('Resend settings saved.');
+    } catch(e:any){ setResendErr(e); }
+  };
+  const smtpCheck = async () => {
+    setTestErr(null); setTestMsg('');
+    try {
+      const j:any = await post('/admin/settings/email/test', testTo.trim() ? { to_email: testTo.trim() } : {});
+      setTestMsg(j.to ? `A check message was sent to ${j.to}.` : 'A check message was sent.');
+    } catch(e:any){ setTestErr(e); }
+  };
+
+  const eyeButton = (show: boolean, onToggle: () => void, label: string) => (
+    <button type="button" aria-label={label} onClick={onToggle} className="p-1 text-muted transition-colors hover:text-ink">
+      <EyeIcon off={show} />
+    </button>
+  );
+  // A masked secret is not a real value: clear it on focus so typing a
+  // replacement never appends to (or edits) the dots.
+  const clearMaskOnFocus = (key: string) => () => {
+    if (s[key] === MASKED) setS({ ...s, [key]: '' });
+  };
+  const secretLabel = (text: string, key: string) => (
+    <span>{text} {saved[key] && <Badge tone="success">Saved</Badge>}</span>
+  );
+
   return <>
-    {msg && <p className="mb-3 rounded-[12px] bg-green-50 p-3 text-sm font-medium text-green-800">{msg}</p>}
+    <p className="mb-4 text-sm text-muted">SMTP and Resend are two separate providers — fill in the one you use. The password and keys are saved here in the admin panel.</p>
     {err && <div className="mb-3"><Err error={err} onRetry={load} /></div>}
-    {loading ? <Spinner /> : <Card><CardHead title="Email" sub="SMTP and Resend settings for verification, resets, receipts and grace notices." /><div className="space-y-3 p-5">
-      <p className="text-sm text-muted">Email is sent with SMTP or Resend — fill in the provider you use. The password and keys are saved here in the admin panel.</p>
-      <div className="grid grid-cols-2 gap-3"><Input label="SMTP host" value={s.smtp_host||''} onChange={(e:any)=>setS({...s,smtp_host:e.target.value})} placeholder="smtp.gmail.com" />
-      <Input label="SMTP port" type="number" value={s.smtp_port||587} onChange={(e:any)=>setS({...s,smtp_port:Number(e.target.value)})} /></div>
-      <Input label="SMTP user" value={s.smtp_user||''} onChange={(e:any)=>setS({...s,smtp_user:e.target.value})} />
-      <Input label="SMTP password" type="password" placeholder="Not set" value={s.smtp_password||''} onChange={(e:any)=>setS({...s,smtp_password:e.target.value})} />
-      <Input label="From address" type="email" value={s.smtp_from||''} onChange={(e:any)=>setS({...s,smtp_from:e.target.value})} />
-      <Input label="Resend API key" type="password" placeholder="Not set" value={s.resend_api_key||''} onChange={(e:any)=>setS({...s,resend_api_key:e.target.value})} />
-      <Input label="Resend from address" type="email" value={s.resend_from||''} onChange={(e:any)=>setS({...s,resend_from:e.target.value})} placeholder="onboarding@resend.dev" />
-      <Input label="Send test to (optional)" type="email" placeholder="Leave empty to use your own admin address" value={testTo} onChange={(e:any)=>setTestTo(e.target.value)} />
-      <div className="flex gap-2"><Btn onClick={save}>Save email settings</Btn><Btn variant="secondary" onClick={smtpCheck}>Send SMTP check email</Btn></div>
-      {saveErr && <p role="alert" className="text-sm font-medium text-danger">{saveErr.message || 'Could not save email settings.'}</p>}
-      <p className="text-xs text-muted">The check sends a real message. Leave the address empty to send to your own admin address.</p></div></Card>}
+    {loading ? <Spinner /> : <div className="space-y-4">
+      <Card><CardHead title="SMTP" sub="Standard mail server settings for verification, resets, receipts and grace notices." /><div className="space-y-3 p-5">
+        <div className="grid grid-cols-2 gap-3"><Input label="SMTP host" value={s.smtp_host || ''} onChange={(e:any)=>setS({...s, smtp_host: e.target.value})} placeholder="smtp.gmail.com" />
+        <Input label="SMTP port" type="number" value={s.smtp_port ?? ''} onChange={(e:any)=>setS({...s, smtp_port: e.target.value})} placeholder="587" /></div>
+        <Input label="SMTP user" value={s.smtp_user || ''} onChange={(e:any)=>setS({...s, smtp_user: e.target.value})} />
+        <Input label={secretLabel('SMTP password', 'smtp_password')} type={showPw ? 'text' : 'password'} placeholder="Not set" value={s.smtp_password || ''} onFocus={clearMaskOnFocus('smtp_password')} onChange={(e:any)=>setS({...s, smtp_password: e.target.value})} action={eyeButton(showPw, ()=>setShowPw(!showPw), showPw ? 'Hide SMTP password' : 'Show SMTP password')} />
+        <Input label="From address" type="email" value={s.smtp_from || ''} onChange={(e:any)=>setS({...s, smtp_from: e.target.value})} />
+        <p className="text-xs text-muted">A saved password is shown as dots and is never sent back unchanged. Click into the field and type a new password to replace it.</p>
+        <div className="flex items-center gap-3"><Btn onClick={saveSmtp}>Save SMTP settings</Btn>{smtpMsg && <p className="text-sm font-medium text-green-800">{smtpMsg}</p>}</div>
+        {smtpErr && <p role="alert" className="text-sm font-medium text-danger">{smtpErr.message || 'Could not save SMTP settings.'}</p>}
+      </div></Card>
+      <Card><CardHead title="Resend" sub="Email API — works from hosting that blocks SMTP. Free tier: 3,000 emails a month, 100 a day." /><div className="space-y-3 p-5">
+        <Input label={secretLabel('Resend API key', 'resend_api_key')} type={showKey ? 'text' : 'password'} placeholder="Not set" value={s.resend_api_key || ''} onFocus={clearMaskOnFocus('resend_api_key')} onChange={(e:any)=>setS({...s, resend_api_key: e.target.value})} action={eyeButton(showKey, ()=>setShowKey(!showKey), showKey ? 'Hide Resend API key' : 'Show Resend API key')} />
+        <Input label="Resend from address" type="email" value={s.resend_from || ''} onChange={(e:any)=>setS({...s, resend_from: e.target.value})} placeholder="onboarding@resend.dev" />
+        <p className="text-xs text-muted">A saved key is shown as dots and is never sent back unchanged. Click into the field and type a new key to replace it.</p>
+        <div className="flex items-center gap-3"><Btn onClick={saveResend}>Save Resend settings</Btn>{resendMsg && <p className="text-sm font-medium text-green-800">{resendMsg}</p>}</div>
+        {resendErr && <p role="alert" className="text-sm font-medium text-danger">{resendErr.message || 'Could not save Resend settings.'}</p>}
+      </div></Card>
+      <Card><CardHead title="Send a test email" sub="Sends a real message using the provider you configured above." /><div className="space-y-3 p-5">
+        <Input label="Send test to (optional)" type="email" placeholder="Leave empty to use your own admin address" value={testTo} onChange={(e:any)=>setTestTo(e.target.value)} />
+        <div className="flex items-center gap-3"><Btn variant="secondary" onClick={smtpCheck}>Send SMTP check email</Btn>{testMsg && <p className="text-sm font-medium text-green-800">{testMsg}</p>}</div>
+        {testErr && <p role="alert" className="text-sm font-medium text-danger">{testErr.message || 'Could not send the check email.'}</p>}
+        <p className="text-xs text-muted">The check sends a real message. Leave the address empty to send to your own admin address.</p>
+      </div></Card>
+    </div>}
   </>;
 }
