@@ -23,6 +23,8 @@ export default function UserDetail({ params }: { params: { id: string } }) {
   const lastTitle = React.useRef('');
   React.useEffect(() => {
     if (!u) return;
+    // An unverified email is not a user: never set the page title from one.
+    if (!(u.email_verified_at || u.email_verified)) return;
     const title = u.display_name || u.email || 'User';
     if (lastTitle.current === title) return;
     lastTitle.current = title;
@@ -44,13 +46,16 @@ export default function UserDetail({ params }: { params: { id: string } }) {
   const saveNote = async () => { const existing = typeof u.notes === 'string' ? u.notes.replace(/\s+$/, '') : ''; const combined = existing ? existing + '\n' + note.trim() : note.trim(); try { await patch(`/admin/users/${u.id}/notes`, {notes: combined}); setMsg('Note saved.'); setNote(''); load(); } catch (e:any) { setErr(e); } };
   if (loading && !u) return <Spinner />;
   if (err && !u) return <Err error={err} onRetry={load} />;
+  // An unverified email is not a user: show a plain not-found state,
+  // never present them as an unverified user.
+  if (!loading && u && !(u.email_verified_at || u.email_verified)) return <Empty title="User not found" sub="No user exists with this id." />;
   const sub = u.subscription || {}; const usage = u.usage || {};
   const isSelf = !!(meEmail && u.email && String(u.email).toLowerCase() === meEmail.toLowerCase());
   return <>
     {msg && <p className="mb-3 rounded-[12px] bg-green-50 dark:bg-green-950 p-3 text-sm font-medium text-green-800 dark:text-green-300">{msg}</p>}
     {err && <div className="mb-3"><Err error={err} /></div>}
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><p className="text-lg font-bold">{u.display_name || '—'}</p><p className="text-muted">{u.email} {(u.email_verified_at || u.email_verified) ? <Badge tone="success">Verified</Badge> : <Badge tone="warn">Unverified</Badge>}</p>
+      <div><p className="text-lg font-bold">{u.display_name || '—'}</p><p className="text-muted">{u.email} {(u.email_verified_at || u.email_verified) ? <Badge tone="success">Verified</Badge> : null}</p>
       <p className="mt-1 text-sm text-muted">Member since {fmtDate(u.created_at)} · Last seen {timeAgo(u.last_seen_at || u.last_login_at)}</p></div>
       <div className="flex gap-2">{u.banned ? <Btn variant="success" onClick={()=>act(()=>post(`/admin/users/${u.id}/unban`,{}),'User unbanned.')}>Unban</Btn> : <Btn variant="danger" onClick={()=>setBanOpen(true)}>Ban user</Btn>}
       <Btn variant="secondary" onClick={()=>act(()=>post(`/admin/users/${u.id}/force-signout`,{}),'All sessions signed out.')}>Force sign-out</Btn>

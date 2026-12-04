@@ -10,7 +10,10 @@ export default function Users() {
   const [rows, setRows] = React.useState<any[]>([]); const [total, setTotal] = React.useState(0); const [page, setPage] = React.useState(1);
   const [err, setErr] = React.useState<any>(null); const [loading, setLoading] = React.useState(true);
   const load = React.useCallback(() => { setLoading(true); setErr(null); const p = new URLSearchParams({ page: String(page), limit: '25', ...(q?{search:q}:{}), ...(plan?{plan}:{}), ...(status?{status}:{}) });
-    get(`/admin/users?${p}`).then((j:any)=>{ setRows(j.items||j.users||[]); setTotal(j.total??j.count??(j.items||j.users||[]).length); }).catch(setErr).finally(()=>setLoading(false)); }, [q, plan, status, page]);
+    // Stop-gap until the backend list only returns verified users: an
+    // unverified email is not a user, so hide those rows client-side.
+    const isVerified = (u:any) => u.email_verified === true || !!u.email_verified_at;
+    get(`/admin/users?${p}`).then((j:any)=>{ setRows((j.items||j.users||[]).filter(isVerified)); setTotal(j.total??j.count??(j.items||j.users||[]).length); }).catch(setErr).finally(()=>setLoading(false)); }, [q, plan, status, page]);
   React.useEffect(load, [load]);
   return <>
     <Card><div className="flex flex-wrap gap-3 p-4">
