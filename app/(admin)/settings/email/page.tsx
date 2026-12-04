@@ -3,11 +3,15 @@ import React from 'react';
 import { get, post, patch } from '@/lib/api';
 import { Card, CardHead, Btn, Input, Err, Spinner, Badge } from '@/components/ui';
 
-// Email provider settings, editable in the admin panel — no env vars.
-// SMTP and Resend are two SEPARATE providers: each has its own card and
-// its own Save button, and each Save sends ONLY its own section's fields
-// (the backend PATCH is a partial update; empty values are ignored
-// server-side, so an unchanged secret is never overwritten).
+// Only ONE provider is active at a time — SMTP or Resend (owner order).
+// The selector at the top saves the choice immediately (PATCH
+// {email_provider}); the active card carries an "Active" badge and the
+// test-email button, the other card is marked "Inactive". The test
+// button lives INSIDE the active provider's card, never in a separate
+// card. Each provider card still has its own Save button, sending ONLY
+// its own section's fields (the backend PATCH is a partial update;
+// empty values are ignored server-side, so an unchanged secret is
+// never overwritten).
 //
 // The form starts EMPTY by design (owner order): the backend GET returns
 // empty strings for values the owner has NOT saved through this panel.
@@ -36,6 +40,9 @@ export default function EmailSettings() {
   const [saved, setSaved] = React.useState<any>({}); // secret keys known to be stored
   const [showPw, setShowPw] = React.useState(false);
   const [showKey, setShowKey] = React.useState(false);
+  const [provider, setProvider] = React.useState<'smtp' | 'resend'>('smtp');
+  const [providerMsg, setProviderMsg] = React.useState('');
+  const [providerErr, setProviderErr] = React.useState<any>(null);
   const [err, setErr] = React.useState<any>(null);
   const [loading, setLoading] = React.useState(true);
   const [smtpMsg, setSmtpMsg] = React.useState('');
@@ -70,6 +77,10 @@ export default function EmailSettings() {
         if (vals[k] === '********') vals[k] = '';
         if (vals[k] !== '') stored[k] = true;
       }
+      // The active provider (backend key `email_provider`, "smtp" |
+      // "resend"); anything else — including the key being absent before
+      // the backend lands — falls back to SMTP.
+      setProvider(src.email_provider === 'resend' ? 'resend' : 'smtp');
       setS(vals); setLoaded(vals); setSaved(stored);
     }).catch(setErr).finally(()=>setLoading(false));
   };
@@ -106,6 +117,17 @@ export default function EmailSettings() {
     setLoaded(nextLoaded); setSaved(nextSaved);
   };
 
+  // Switching the active provider saves immediately and reverts on
+  // failure, so the radio state never disagrees with the backend.
+  const setProviderFn = async (value: 'smtp' | 'resend') => {
+    if (value === provider) return;
+    const prev = provider;
+    setProvider(value); setProviderErr(null); setProviderMsg('');
+    try {
+      await patch('/admin/settings/email', { email_provider: value });
+      setProviderMsg(value === 'smtp' ? 'SMTP is now the active provider.' : 'Resend is now the active provider.');
+    } catch(e:any){ setProvider(prev); setProviderErr(e); }
+  };
   const saveSmtp = async () => {
     setSmtpErr(null); setSmtpMsg('');
     try {
@@ -143,7 +165,8 @@ export default function EmailSettings() {
     setTestErr(null); setTestMsg('');
     try {
       const j:any = await post('/admin/settings/email/test', testTo.trim() ? { to_email: testTo.trim() } : {});
-      setTestMsg(j.to ? `A check message was sent to ${j.to}.` : 'A check message was sent.');
+      const via = j.via === 'resend' ? 'Resend' : 'SMTP';
+      setTestMsg(j.to ? `A check message was sent to ${j.to} via ${via}.` : `A check message was sent via ${via}.`);
     } catch(e:any){ setTestErr(e); }
   };
 
@@ -155,12 +178,37 @@ export default function EmailSettings() {
   const secretLabel = (text: string, key: string) => (
     <span>{text} {saved[key] && <Badge tone="success">Saved</Badge>}</span>
   );
+  // The test email lives INSIDE the active provider's card — only the
+  // active card renders it. The backend tests the active provider and
+  // reports it back as `via`.
+  const testBlock = (<div className="border-t border-line pt-4">
+    <Input label="Send test to (optional)" type="email" placeholder="Leave empty to use your own admin address" value={testTo} onChange={(e:any)=>setTestTo(e.target.value)} />
+    <div className="mt-3 flex items-center gap-3"><Btn variant="secondary" onClick={smtpCheck}>Send test email</Btn>{testMsg && <p className="text-sm font-medium text-green-800">{testMsg}</p>}</div>
+    {testErr && <p role="alert" className="mt-2 text-sm font-medium text-danger">{testErr.message || 'Could not send the check email.'}</p>}
+    <p className="mt-2 text-xs text-muted">The check sends a real message using the active provider. Leave the address empty to send to your own admin address.</p>
+  </div>);
+  const providerBadge = (value: 'smtp' | 'resend') => provider === value
+    ? <Badge tone="success">Active</Badge>
+    : <Badge tone="muted">Inactive</Badge>;
 
   return <>
-    <p className="mb-4 text-sm text-muted">SMTP and Resend are two separate providers — fill in the one you use. The password and keys are saved here in the admin panel.</p>
+    <p className="mb-4 text-sm text-muted">Only one setup is active at a time — SMTP or Resend. Pick the active provider below; the password and keys are saved here in the admin panel.</p>
     {err && <div className="mb-3"><Err error={err} onRetry={load} /></div>}
     {loading ? <Spinner /> : <div className="space-y-4">
-      <Card><CardHead title="SMTP" sub="Standard mail server settings for verification, resets, receipts and grace notices." /><div className="space-y-3 p-5">
+      <Card><CardHead title="Active provider" sub="Only one setup sends mail at a time. Changing this saves immediately." /><div className="space-y-3 p-5">
+        <div className="flex flex-wrap gap-3" role="radiogroup" aria-label="Active email provider">
+          {([['smtp', 'SMTP'], ['resend', 'Resend']] as const).map(([value, label]) => (
+            <label key={value} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium ${provider === value ? 'border-primary bg-indigo-50 text-primary' : 'border-line text-ink hover:bg-soft'}`}>
+              <input type="radio" name="email-provider" value={value} checked={provider === value} onChange={() => setProviderFn(value)} className="accent-indigo-600" />
+              {label}
+              {provider === value && <Badge tone="success">Active</Badge>}
+            </label>
+          ))}
+        </div>
+        {providerMsg && <p className="text-sm font-medium text-green-800">{providerMsg}</p>}
+        {providerErr && <p role="alert" className="text-sm font-medium text-danger">{providerErr.message || 'Could not switch provider.'}</p>}
+      </div></Card>
+      <Card><CardHead title="SMTP" sub="Standard mail server settings for verification, resets, receipts and grace notices." action={providerBadge('smtp')} /><div className="space-y-3 p-5">
         <div className="grid grid-cols-2 gap-3"><Input label="SMTP host" value={s.smtp_host || ''} onChange={(e:any)=>setS({...s, smtp_host: e.target.value})} placeholder="smtp.gmail.com" />
         <Input label="SMTP port" type="number" value={s.smtp_port ?? ''} onChange={(e:any)=>setS({...s, smtp_port: e.target.value})} placeholder="587" /></div>
         <Input label="SMTP user" value={s.smtp_user || ''} onChange={(e:any)=>setS({...s, smtp_user: e.target.value})} />
@@ -169,13 +217,15 @@ export default function EmailSettings() {
         <p className="text-xs text-muted">The password is shown as stored — the field hides it behind dots, and the eye icon reveals it. Click into the field and edit it in place to change it.</p>
         <div className="flex items-center gap-3"><Btn onClick={saveSmtp}>Save SMTP settings</Btn>{smtpMsg && <p className="text-sm font-medium text-green-800">{smtpMsg}</p>}</div>
         {smtpErr && <p role="alert" className="text-sm font-medium text-danger">{smtpErr.message || 'Could not save SMTP settings.'}</p>}
+        {provider === 'smtp' && testBlock}
       </div></Card>
-      <Card><CardHead title="Resend" sub="Email API — works from hosting that blocks SMTP. Free tier: 3,000 emails a month, 100 a day." /><div className="space-y-3 p-5">
+      <Card><CardHead title="Resend" sub="Email API — works from hosting that blocks SMTP. Free tier: 3,000 emails a month, 100 a day." action={providerBadge('resend')} /><div className="space-y-3 p-5">
         <Input label={secretLabel('Resend API key', 'resend_api_key')} type={showKey ? 'text' : 'password'} placeholder="Not set" value={s.resend_api_key || ''} onChange={(e:any)=>setS({...s, resend_api_key: e.target.value})} action={eyeButton(showKey, ()=>setShowKey(!showKey), showKey ? 'Hide Resend API key' : 'Show Resend API key')} />
         <Input label="Resend from address" type="email" value={s.resend_from || ''} onChange={(e:any)=>setS({...s, resend_from: e.target.value})} placeholder="onboarding@resend.dev" />
         <p className="text-xs text-muted">The key is shown as stored — the field hides it behind dots, and the eye icon reveals it. Click into the field and edit it in place to change it.</p>
         <div className="flex items-center gap-3"><Btn onClick={saveResend}>Save Resend settings</Btn>{resendMsg && <p className="text-sm font-medium text-green-800">{resendMsg}</p>}</div>
         {resendErr && <p role="alert" className="text-sm font-medium text-danger">{resendErr.message || 'Could not save Resend settings.'}</p>}
+        {provider === 'resend' && testBlock}
       </div></Card>
       <Card><CardHead title="Verification code" sub="How many digits the email verification code and the password reset code have. Applies to new codes sent after saving." /><div className="space-y-3 p-5">
         <div className="grid grid-cols-2 gap-3">
@@ -185,12 +235,6 @@ export default function EmailSettings() {
         <p className="text-xs text-muted">Each code is 4 to 12 digits. The verification code is sent at sign-up and sign-in; the reset code is sent when a password is forgotten.</p>
         <div className="flex items-center gap-3"><Btn onClick={saveOtp}>Save code lengths</Btn>{otpMsg && <p className="text-sm font-medium text-green-800">{otpMsg}</p>}</div>
         {otpErr && <p role="alert" className="text-sm font-medium text-danger">{otpErr.message || 'Could not save code lengths.'}</p>}
-      </div></Card>
-      <Card><CardHead title="Send a test email" sub="Sends a real message using the provider you configured above." /><div className="space-y-3 p-5">
-        <Input label="Send test to (optional)" type="email" placeholder="Leave empty to use your own admin address" value={testTo} onChange={(e:any)=>setTestTo(e.target.value)} />
-        <div className="flex items-center gap-3"><Btn variant="secondary" onClick={smtpCheck}>Send SMTP check email</Btn>{testMsg && <p className="text-sm font-medium text-green-800">{testMsg}</p>}</div>
-        {testErr && <p role="alert" className="text-sm font-medium text-danger">{testErr.message || 'Could not send the check email.'}</p>}
-        <p className="text-xs text-muted">The check sends a real message. Leave the address empty to send to your own admin address.</p>
       </div></Card>
     </div>}
   </>;
