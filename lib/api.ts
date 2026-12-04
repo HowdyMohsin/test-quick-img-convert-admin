@@ -60,7 +60,7 @@ export const del = <T = any>(p: string) => api<T>(p, { method: 'DELETE' });
 export const EP = {
   me: '/admin/auth/me', login: '/admin/auth/login', logout: '/admin/auth/logout',
   changePassword: '/admin/auth/change-password', totpSetup: '/admin/auth/totp/setup',
-  dashboard: '/admin/dashboard', users: '/admin/users', paymentsRequests: '/admin/payments/requests',
+  dashboard: '/admin/dashboard', users: '/admin/users', avatars: '/admin/avatars', paymentsRequests: '/admin/payments/requests',
   subscriptions: '/admin/payments/subscriptions', providers: '/admin/payments/providers',
   webhooks: '/admin/payments/webhooks', plans: '/admin/plans', coupons: '/admin/coupons',
   formats: '/admin/formats', adsSlots: '/admin/ads/slots', adsNetworks: '/admin/ads/networks',

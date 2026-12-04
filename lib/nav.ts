@@ -30,6 +30,7 @@ export const NAV: NavGroup[] = [
   { label: 'Overview', items: [{ id: 'dashboard', label: 'Dashboard', href: '/', icon: LayoutDashboard, perm: 'dashboard' }] },
   { label: 'Customers', items: [
     { id: 'users', label: 'Users', href: '/users', icon: Users, perm: 'users' },
+    { id: 'avatars', label: 'Avatars', href: '/avatars', icon: UserCog, perm: 'users' },
     { id: 'payments', label: 'Payments', icon: CreditCard, perm: 'payments', children: [
       { id: 'requests', label: 'Requests', href: '/payments/requests', icon: Inbox, perm: 'payments', badge: 'pending' },
       { id: 'subscriptions', label: 'Subscriptions', href: '/payments/subscriptions', icon: RefreshCw, perm: 'payments' },
