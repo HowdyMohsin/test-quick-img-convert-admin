@@ -3,7 +3,20 @@ import React from 'react';
 import { get, patch } from '@/lib/api';
 import { Card, CardHead, Btn, Input, Select, Textarea, Err, Spinner } from '@/components/ui';
 
-const TEMPLATES = ['welcome','verify_email','reset_password','password_changed','email_change_notice','payment_submitted','payment_approved','payment_rejected','past_due','subscription_ended'];
+const TEMPLATES: { key: string; label: string }[] = [
+  { key: 'welcome', label: 'Welcome' },
+  { key: 'verify_otp', label: 'Verification code (OTP)' },
+  { key: 'verify_email', label: 'Verification link (email)' },
+  { key: 'reset_otp', label: 'Password reset code (OTP)' },
+  { key: 'reset_password', label: 'Password reset link' },
+  { key: 'password_changed', label: 'Password changed' },
+  { key: 'email_change_notice', label: 'Email address changed' },
+  { key: 'payment_submitted', label: 'Payment submitted' },
+  { key: 'payment_approved', label: 'Payment approved' },
+  { key: 'payment_rejected', label: 'Payment rejected' },
+  { key: 'past_due', label: 'Payment failed (past due)' },
+  { key: 'subscription_ended', label: 'Subscription ended' },
+];
 
 const PLACEHOLDERS = ['{name}','{plan}','{reference}','{amount}','{reason}','{date}','{link}','{code}'];
 
@@ -101,7 +114,7 @@ export default function EmailTemplates() {
     {loading ? <Spinner /> : <div className="grid items-start gap-4 lg:grid-cols-2">
       <Card><CardHead title="Message editor" sub="Placeholders: {name} {plan} {reference} {amount} {reason} {date} {link} {code}" />
         <div className="space-y-4 p-5">
-          <Select label="Template" value={sel} onChange={(e:any)=>setSel(e.target.value)}>{TEMPLATES.map(t=><option key={t} value={t}>{t.replace(/_/g,' ')}</option>)}</Select>
+          <Select label="Template" value={sel} onChange={(e:any)=>setSel(e.target.value)}>{TEMPLATES.map(t=><option key={t.key} value={t.key}>{t.label}</option>)}</Select>
           <Input label="Subject" value={form.subject} onChange={(e:any)=>setForm({...form,subject:e.target.value})} />
           <div>
             <span className="mb-1 block text-sm font-medium text-ink">Upload HTML file</span>
