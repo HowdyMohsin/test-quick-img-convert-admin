@@ -24,8 +24,8 @@ import { Card, CardHead, Btn, Input, Err, Spinner, Badge, Modal } from '@/compon
 // real value in place; nothing is cleared on focus.
 const SMTP_KEYS = ['smtp_host', 'smtp_port', 'smtp_user', 'smtp_password', 'smtp_from'];
 const RESEND_KEYS = ['resend_api_key', 'resend_from'];
-const OTP_KEYS = ['otp_verification_length', 'otp_reset_length'];
-const OTP_DEFAULTS: Record<string, number> = { otp_verification_length: 6, otp_reset_length: 8 };
+const OTP_KEYS = ['otp_verification_length', 'otp_reset_length', 'otp_expiry_minutes'];
+const OTP_DEFAULTS: Record<string, number> = { otp_verification_length: 6, otp_reset_length: 8, otp_expiry_minutes: 10 };
 const SECRET_KEYS = ['smtp_password', 'resend_api_key'];
 
 // Sample data for the template preview in the Templates section —
@@ -98,8 +98,9 @@ export default function EmailSettings() {
       const src = { ...(j.smtp || {}), ...(j.resend || {}), ...(j.otp || {}), ...(j.settings || {}), ...j };
       const vals: any = {};
       for (const k of [...SMTP_KEYS, ...RESEND_KEYS]) vals[k] = src[k] ?? '';
-      // Code lengths are not secrets: show the effective default (6 / 8)
-      // until the owner saves a value of his own.
+      // Code lengths and expiry are not secrets: show the effective
+      // default (6 / 8 digits, 10 minutes) until the owner saves a
+      // value of his own.
       for (const k of OTP_KEYS) {
         const v = src[k];
         vals[k] = (v === '' || v === undefined || v === null) ? OTP_DEFAULTS[k] : v;
@@ -196,7 +197,7 @@ export default function EmailSettings() {
         for (const k of OTP_KEYS) if (!(k in body)) next[k] = loaded[k];
         return next;
       });
-      setOtpMsg('Verification code lengths saved.');
+      setOtpMsg('Verification code settings saved.');
     } catch(e:any){ setOtpErr(e); }
   };
   const smtpCheck = async () => {
@@ -331,14 +332,15 @@ export default function EmailSettings() {
         {resendErr && <p role="alert" className="text-sm font-medium text-danger">{resendErr.message || 'Could not save Resend settings.'}</p>}
         {testBlock}
       </div></Card>}
-      <Card><CardHead title="Verification code" sub="How many digits the email verification code and the password reset code have. Applies to new codes sent after saving." /><div className="space-y-3 p-5">
+      <Card><CardHead title="Verification code" sub="How many digits the email verification code and the password reset code have, and how long a code stays valid. Applies to new codes sent after saving." /><div className="space-y-3 p-5">
         <div className="grid grid-cols-2 gap-3">
           <Input label="Verification code length" type="number" min={4} max={12} value={s.otp_verification_length ?? ''} onChange={(e:any)=>setS({...s, otp_verification_length: e.target.value})} placeholder="6" />
           <Input label="Reset code length" type="number" min={4} max={12} value={s.otp_reset_length ?? ''} onChange={(e:any)=>setS({...s, otp_reset_length: e.target.value})} placeholder="8" />
+          <Input label="OTP expiry time (minutes)" type="number" min={1} max={60} value={s.otp_expiry_minutes ?? ''} onChange={(e:any)=>setS({...s, otp_expiry_minutes: e.target.value})} placeholder="10" />
         </div>
-        <p className="text-xs text-muted">Each code is 4 to 12 digits. The verification code is sent at sign-up and sign-in; the reset code is sent when a password is forgotten.</p>
-        <div className="flex items-center gap-3"><Btn onClick={saveOtp}>Save code lengths</Btn>{otpMsg && <p className="text-sm font-medium text-green-800 dark:text-green-300">{otpMsg}</p>}</div>
-        {otpErr && <p role="alert" className="text-sm font-medium text-danger">{otpErr.message || 'Could not save code lengths.'}</p>}
+        <p className="text-xs text-muted">Each code is 4 to 12 digits. The verification code is sent at sign-up and sign-in; the reset code is sent when a password is forgotten. Codes expire after the minutes set here (1 to 60).</p>
+        <div className="flex items-center gap-3"><Btn onClick={saveOtp}>Save code settings</Btn>{otpMsg && <p className="text-sm font-medium text-green-800 dark:text-green-300">{otpMsg}</p>}</div>
+        {otpErr && <p role="alert" className="text-sm font-medium text-danger">{otpErr.message || 'Could not save code settings.'}</p>}
       </div></Card>
       <Card><CardHead title="Templates" sub="Manage template names here. Add a name, or delete a template — its previous version is saved first, so you can restore it below. The test_email template is the default and cannot be deleted. The code itself is edited on the Email Templates page." /><div className="space-y-3 p-5">
         <div className="flex flex-wrap items-end gap-3">
