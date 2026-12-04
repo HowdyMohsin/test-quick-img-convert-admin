@@ -84,7 +84,7 @@ export default function EmailTemplates() {
   const [copiedBody, setCopiedBody] = React.useState(false);
   const fileRef = React.useRef<HTMLInputElement>(null);
 
-  const load = () => { setLoading(true); get('/admin/settings/email-templates').then((j:any)=>setTpls(j.items||j.templates||[])).catch(setErr).finally(()=>setLoading(false)); };
+  const load = () => { setLoading(true); get('/admin/settings/email').then((j:any)=>setTpls(j.items||j.templates||[])).catch(setErr).finally(()=>setLoading(false)); };
   React.useEffect(load, []);
   React.useEffect(()=>{ const t = tpls.find((x:any)=>x.key===sel); if (t) setForm({ subject: t.subject||'', body: t.body||'' }); setUploadFile(null); setUploadErr(''); }, [sel, tpls]);
 
@@ -98,7 +98,7 @@ export default function EmailTemplates() {
     reader.readAsText(file);
   };
 
-  const saveTpl = async () => { try { await patch(`/admin/settings/email-templates/${sel}`, form); setMsg(`Template "${sel}" saved.`); load(); } catch(e:any){ setErr(e); } };
+  const saveTpl = async () => { try { await patch('/admin/settings/email', { templates: [{ key: sel, subject: form.subject, body: form.body }] }); setMsg(`Template "${sel}" saved.`); load(); } catch(e:any){ setErr(e); } };
 
   const copyCode = async () => { if (await copyToClipboard(SAMPLE_DATA.code)) { setCopiedCode(true); setTimeout(() => setCopiedCode(false), 1500); } };
   const copyBody = async () => { if (await copyToClipboard(form.body)) { setCopiedBody(true); setTimeout(() => setCopiedBody(false), 1500); } };
