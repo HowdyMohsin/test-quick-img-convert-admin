@@ -1,11 +1,9 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  AlertTriangle,
   BarChart3,
   CreditCard,
   DollarSign,
   FileType,
-  Gauge,
   Globe,
   Inbox,
   Layers,
@@ -17,7 +15,6 @@ import {
   MessageSquare,
   Plug,
   RefreshCw,
-  Scale,
   ScrollText,
   Settings,
   Tags,
@@ -61,13 +58,8 @@ export const NAV: NavGroup[] = [
   ]},
   { label: 'System', items: [
     { id: 'team', label: 'Team', href: '/team', icon: UserCog, perm: 'team' },
-    { id: 'settings', label: 'Settings', icon: Settings, perm: 'settings', children: [
-      { id: 'general', label: 'General', href: '/settings/general', icon: Settings, perm: 'settings' },
-      { id: 'legal', label: 'Legal pages', href: '/settings/legal', icon: Scale, perm: 'settings' },
-      { id: 'email', label: 'Email and templates', href: '/settings/email', icon: Mail, perm: 'settings' },
-      { id: 'limits', label: 'Limits and retention', href: '/settings/limits', icon: Gauge, perm: 'settings' },
-      { id: 'danger', label: 'Danger zone', href: '/settings/danger', icon: AlertTriangle, perm: 'settings' },
-    ]},
+    { id: 'settings', label: 'Settings', href: '/settings', icon: Settings, perm: 'settings' },
+    { id: 'email-templates', label: 'Email templates', href: '/email-templates', icon: Mail, perm: 'settings' },
     { id: 'audit', label: 'Audit Log', href: '/audit', icon: ScrollText, perm: 'audit' },
   ]},
 ];
