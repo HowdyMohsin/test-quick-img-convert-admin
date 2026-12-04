@@ -6,20 +6,21 @@ import { Card, CardHead, Btn, Input, Err, Spinner, Badge } from '@/components/ui
 // Email provider settings, editable in the admin panel — no env vars.
 // SMTP and Resend are two SEPARATE providers: each has its own card and
 // its own Save button, and each Save sends ONLY its own section's fields
-// (the backend PATCH is a partial update; empty or masked values are
-// ignored server-side, so an unchanged secret is never overwritten).
+// (the backend PATCH is a partial update; empty values are ignored
+// server-side, so an unchanged secret is never overwritten).
 //
 // The form starts EMPTY by design (owner order): the backend GET returns
-// empty strings for every value and never returns a stored secret. A
-// stored secret is signalled by the backend either as the masked value
-// "********" or as a "<key>_set" boolean; either way the field shows the
-// dots plus a "Saved" badge, and the masked value is never sent back.
+// empty strings for values the owner has NOT saved through this panel.
+// Values he HAS saved here return as the REAL stored values — the
+// SMTP password / Resend API key fields hold the real value itself
+// (hidden behind dots by the password-type input, revealed by the eye
+// icon), never a string of asterisks. Clicking into the field edits the
+// real value in place; nothing is cleared on focus.
 const SMTP_KEYS = ['smtp_host', 'smtp_port', 'smtp_user', 'smtp_password', 'smtp_from'];
 const RESEND_KEYS = ['resend_api_key', 'resend_from'];
 const OTP_KEYS = ['otp_verification_length', 'otp_reset_length'];
 const OTP_DEFAULTS: Record<string, number> = { otp_verification_length: 6, otp_reset_length: 8 };
 const SECRET_KEYS = ['smtp_password', 'resend_api_key'];
-const MASKED = '********';
 
 function EyeIcon({ off }: { off?: boolean }) {
   return off ? (
@@ -59,41 +60,50 @@ export default function EmailSettings() {
         const v = src[k];
         vals[k] = (v === '' || v === undefined || v === null) ? OTP_DEFAULTS[k] : v;
       }
+      // Secrets hold the REAL stored value (the backend returns the
+      // value itself for keys saved through this panel; unsaved values
+      // come back as empty strings). A literal "********" is never a
+      // real value — treat it as empty (old backend behaviour) so stars
+      // are never shown in the field.
       const stored: any = {};
       for (const k of SECRET_KEYS) {
-        if (vals[k] === MASKED || src[k + '_set'] === true) { stored[k] = true; vals[k] = MASKED; }
+        if (vals[k] === '********') vals[k] = '';
+        if (vals[k] !== '') stored[k] = true;
       }
       setS(vals); setLoaded(vals); setSaved(stored);
     }).catch(setErr).finally(()=>setLoading(false));
   };
   React.useEffect(load, []);
 
-  // Body for one section only: skip empty values and skip a masked secret
-  // that was not changed (sending it back would overwrite the stored one).
+  // Body for one section only: skip empty values (the backend also
+  // ignores them, so a partial save never wipes the other transport).
+  // Secrets are sent as the REAL value in the field — never a string
+  // of asterisks.
   const sectionBody = (keys: string[]) => {
     const body: any = {};
     for (const k of keys) {
       const v = s[k];
       if (v === undefined || v === null || v === '') continue;
-      if (SECRET_KEYS.includes(k) && v === MASKED && loaded[k] === MASKED) continue;
       body[k] = (k === 'smtp_port' || OTP_KEYS.includes(k)) ? Number(v) : v;
     }
     return body;
   };
   // After a successful save, update what we know locally instead of
-  // reloading: a saved secret goes back to the masked value + "Saved"
-  // badge, so the key does not look empty right after saving.
+  // reloading: the field keeps the real value just saved, and the
+  // "Saved" badge shows because a real value is stored.
   const markSaved = (keys: string[], body: any) => {
     const nextLoaded = { ...loaded };
-    const nextS = { ...s };
     const nextSaved = { ...saved };
     for (const k of keys) {
       if (k in body) {
-        if (SECRET_KEYS.includes(k)) { nextLoaded[k] = MASKED; nextS[k] = MASKED; nextSaved[k] = true; }
-        else nextLoaded[k] = body[k];
+        nextLoaded[k] = body[k];
+        if (SECRET_KEYS.includes(k)) {
+          if (body[k] !== '') nextSaved[k] = true;
+          else delete nextSaved[k];
+        }
       }
     }
-    setLoaded(nextLoaded); setS(nextS); setSaved(nextSaved);
+    setLoaded(nextLoaded); setSaved(nextSaved);
   };
 
   const saveSmtp = async () => {
@@ -142,11 +152,6 @@ export default function EmailSettings() {
       <EyeIcon off={show} />
     </button>
   );
-  // A masked secret is not a real value: clear it on focus so typing a
-  // replacement never appends to (or edits) the dots.
-  const clearMaskOnFocus = (key: string) => () => {
-    if (s[key] === MASKED) setS({ ...s, [key]: '' });
-  };
   const secretLabel = (text: string, key: string) => (
     <span>{text} {saved[key] && <Badge tone="success">Saved</Badge>}</span>
   );
@@ -159,16 +164,16 @@ export default function EmailSettings() {
         <div className="grid grid-cols-2 gap-3"><Input label="SMTP host" value={s.smtp_host || ''} onChange={(e:any)=>setS({...s, smtp_host: e.target.value})} placeholder="smtp.gmail.com" />
         <Input label="SMTP port" type="number" value={s.smtp_port ?? ''} onChange={(e:any)=>setS({...s, smtp_port: e.target.value})} placeholder="587" /></div>
         <Input label="SMTP user" value={s.smtp_user || ''} onChange={(e:any)=>setS({...s, smtp_user: e.target.value})} />
-        <Input label={secretLabel('SMTP password', 'smtp_password')} type={showPw ? 'text' : 'password'} placeholder="Not set" value={s.smtp_password || ''} onFocus={clearMaskOnFocus('smtp_password')} onChange={(e:any)=>setS({...s, smtp_password: e.target.value})} action={eyeButton(showPw, ()=>setShowPw(!showPw), showPw ? 'Hide SMTP password' : 'Show SMTP password')} />
+        <Input label={secretLabel('SMTP password', 'smtp_password')} type={showPw ? 'text' : 'password'} placeholder="Not set" value={s.smtp_password || ''} onChange={(e:any)=>setS({...s, smtp_password: e.target.value})} action={eyeButton(showPw, ()=>setShowPw(!showPw), showPw ? 'Hide SMTP password' : 'Show SMTP password')} />
         <Input label="From address" type="email" value={s.smtp_from || ''} onChange={(e:any)=>setS({...s, smtp_from: e.target.value})} />
-        <p className="text-xs text-muted">A saved password is shown as dots and is never sent back unchanged. Click into the field and type a new password to replace it.</p>
+        <p className="text-xs text-muted">The password is shown as stored — the field hides it behind dots, and the eye icon reveals it. Click into the field and edit it in place to change it.</p>
         <div className="flex items-center gap-3"><Btn onClick={saveSmtp}>Save SMTP settings</Btn>{smtpMsg && <p className="text-sm font-medium text-green-800">{smtpMsg}</p>}</div>
         {smtpErr && <p role="alert" className="text-sm font-medium text-danger">{smtpErr.message || 'Could not save SMTP settings.'}</p>}
       </div></Card>
       <Card><CardHead title="Resend" sub="Email API — works from hosting that blocks SMTP. Free tier: 3,000 emails a month, 100 a day." /><div className="space-y-3 p-5">
-        <Input label={secretLabel('Resend API key', 'resend_api_key')} type={showKey ? 'text' : 'password'} placeholder="Not set" value={s.resend_api_key || ''} onFocus={clearMaskOnFocus('resend_api_key')} onChange={(e:any)=>setS({...s, resend_api_key: e.target.value})} action={eyeButton(showKey, ()=>setShowKey(!showKey), showKey ? 'Hide Resend API key' : 'Show Resend API key')} />
+        <Input label={secretLabel('Resend API key', 'resend_api_key')} type={showKey ? 'text' : 'password'} placeholder="Not set" value={s.resend_api_key || ''} onChange={(e:any)=>setS({...s, resend_api_key: e.target.value})} action={eyeButton(showKey, ()=>setShowKey(!showKey), showKey ? 'Hide Resend API key' : 'Show Resend API key')} />
         <Input label="Resend from address" type="email" value={s.resend_from || ''} onChange={(e:any)=>setS({...s, resend_from: e.target.value})} placeholder="onboarding@resend.dev" />
-        <p className="text-xs text-muted">A saved key is shown as dots and is never sent back unchanged. Click into the field and type a new key to replace it.</p>
+        <p className="text-xs text-muted">The key is shown as stored — the field hides it behind dots, and the eye icon reveals it. Click into the field and edit it in place to change it.</p>
         <div className="flex items-center gap-3"><Btn onClick={saveResend}>Save Resend settings</Btn>{resendMsg && <p className="text-sm font-medium text-green-800">{resendMsg}</p>}</div>
         {resendErr && <p role="alert" className="text-sm font-medium text-danger">{resendErr.message || 'Could not save Resend settings.'}</p>}
       </div></Card>
