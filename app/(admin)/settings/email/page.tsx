@@ -16,6 +16,8 @@ import { Card, CardHead, Btn, Input, Err, Spinner, Badge } from '@/components/ui
 // dots plus a "Saved" badge, and the masked value is never sent back.
 const SMTP_KEYS = ['smtp_host', 'smtp_port', 'smtp_user', 'smtp_password', 'smtp_from'];
 const RESEND_KEYS = ['resend_api_key', 'resend_from'];
+const OTP_KEYS = ['otp_verification_length', 'otp_reset_length'];
+const OTP_DEFAULTS: Record<string, number> = { otp_verification_length: 6, otp_reset_length: 8 };
 const SECRET_KEYS = ['smtp_password', 'resend_api_key'];
 const MASKED = '********';
 
@@ -39,6 +41,8 @@ export default function EmailSettings() {
   const [smtpErr, setSmtpErr] = React.useState<any>(null);
   const [resendMsg, setResendMsg] = React.useState('');
   const [resendErr, setResendErr] = React.useState<any>(null);
+  const [otpMsg, setOtpMsg] = React.useState('');
+  const [otpErr, setOtpErr] = React.useState<any>(null);
   const [testTo, setTestTo] = React.useState('');
   const [testMsg, setTestMsg] = React.useState('');
   const [testErr, setTestErr] = React.useState<any>(null);
@@ -46,9 +50,15 @@ export default function EmailSettings() {
   const load = () => {
     setLoading(true); setErr(null);
     get('/admin/settings/email').then((j:any)=>{
-      const src = { ...(j.smtp || {}), ...(j.resend || {}), ...(j.settings || {}), ...j };
+      const src = { ...(j.smtp || {}), ...(j.resend || {}), ...(j.otp || {}), ...(j.settings || {}), ...j };
       const vals: any = {};
       for (const k of [...SMTP_KEYS, ...RESEND_KEYS]) vals[k] = src[k] ?? '';
+      // Code lengths are not secrets: show the effective default (6 / 8)
+      // until the owner saves a value of his own.
+      for (const k of OTP_KEYS) {
+        const v = src[k];
+        vals[k] = (v === '' || v === undefined || v === null) ? OTP_DEFAULTS[k] : v;
+      }
       const stored: any = {};
       for (const k of SECRET_KEYS) {
         if (vals[k] === MASKED || src[k + '_set'] === true) { stored[k] = true; vals[k] = MASKED; }
@@ -66,7 +76,7 @@ export default function EmailSettings() {
       const v = s[k];
       if (v === undefined || v === null || v === '') continue;
       if (SECRET_KEYS.includes(k) && v === MASKED && loaded[k] === MASKED) continue;
-      body[k] = k === 'smtp_port' ? Number(v) : v;
+      body[k] = (k === 'smtp_port' || OTP_KEYS.includes(k)) ? Number(v) : v;
     }
     return body;
   };
@@ -103,6 +113,21 @@ export default function EmailSettings() {
       markSaved(RESEND_KEYS, body);
       setResendMsg('Resend settings saved.');
     } catch(e:any){ setResendErr(e); }
+  };
+  const saveOtp = async () => {
+    setOtpErr(null); setOtpMsg('');
+    try {
+      const body = sectionBody(OTP_KEYS);
+      await patch('/admin/settings/email', body);
+      markSaved(OTP_KEYS, body);
+      // A field cleared before saving keeps its stored value: show it again.
+      setS((prev:any) => {
+        const next = { ...prev };
+        for (const k of OTP_KEYS) if (!(k in body)) next[k] = loaded[k];
+        return next;
+      });
+      setOtpMsg('Verification code lengths saved.');
+    } catch(e:any){ setOtpErr(e); }
   };
   const smtpCheck = async () => {
     setTestErr(null); setTestMsg('');
@@ -146,6 +171,15 @@ export default function EmailSettings() {
         <p className="text-xs text-muted">A saved key is shown as dots and is never sent back unchanged. Click into the field and type a new key to replace it.</p>
         <div className="flex items-center gap-3"><Btn onClick={saveResend}>Save Resend settings</Btn>{resendMsg && <p className="text-sm font-medium text-green-800">{resendMsg}</p>}</div>
         {resendErr && <p role="alert" className="text-sm font-medium text-danger">{resendErr.message || 'Could not save Resend settings.'}</p>}
+      </div></Card>
+      <Card><CardHead title="Verification code" sub="How many digits the email verification code and the password reset code have. Applies to new codes sent after saving." /><div className="space-y-3 p-5">
+        <div className="grid grid-cols-2 gap-3">
+          <Input label="Verification code length" type="number" min={4} max={12} value={s.otp_verification_length ?? ''} onChange={(e:any)=>setS({...s, otp_verification_length: e.target.value})} placeholder="6" />
+          <Input label="Reset code length" type="number" min={4} max={12} value={s.otp_reset_length ?? ''} onChange={(e:any)=>setS({...s, otp_reset_length: e.target.value})} placeholder="8" />
+        </div>
+        <p className="text-xs text-muted">Each code is 4 to 12 digits. The verification code is sent at sign-up and sign-in; the reset code is sent when a password is forgotten.</p>
+        <div className="flex items-center gap-3"><Btn onClick={saveOtp}>Save code lengths</Btn>{otpMsg && <p className="text-sm font-medium text-green-800">{otpMsg}</p>}</div>
+        {otpErr && <p role="alert" className="text-sm font-medium text-danger">{otpErr.message || 'Could not save code lengths.'}</p>}
       </div></Card>
       <Card><CardHead title="Send a test email" sub="Sends a real message using the provider you configured above." /><div className="space-y-3 p-5">
         <Input label="Send test to (optional)" type="email" placeholder="Leave empty to use your own admin address" value={testTo} onChange={(e:any)=>setTestTo(e.target.value)} />
