@@ -123,7 +123,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   };
   const signOut = async () => { try { await api('/admin/auth/logout', { method: 'POST' }); } catch {} router.push('/login'); };
   const sidebar = (mobile: boolean) => (
-    <div className={`flex h-full flex-col overflow-hidden border-r border-line bg-white text-ink transition-[width] duration-200 ${collapsed && !mobile ? 'w-[72px]' : 'w-[264px]'}`} role="navigation" aria-label="Admin sections">
+    <div className={`flex h-full flex-col overflow-hidden border-r border-line bg-surface text-ink transition-[width] duration-200 ${collapsed && !mobile ? 'w-[72px]' : 'w-[264px]'}`} role="navigation" aria-label="Admin sections">
       <div className="flex items-center gap-3 border-b border-line px-4 py-4">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-primary text-lg font-extrabold text-white" aria-hidden>Q</span>
         {!collapsed && !mobile && <div className="min-w-0"><p className="truncate text-sm font-bold leading-tight">{BRAND.name}</p><p className="text-xs text-muted">Admin</p></div>}
@@ -140,7 +140,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 const activeChild = it.children.some(c => isActive(c.href));
                 return <div key={it.id}>
                   <button onClick={() => toggleGroup(it.id)} aria-expanded={open} title={collapsed && !mobile ? it.label : undefined}
-                    className={`flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-sm font-medium transition-colors ${activeChild ? 'bg-indigo-50 text-indigo-700' : 'text-ink/70 hover:bg-soft'}`}>
+                    className={`flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-sm font-medium transition-colors ${activeChild ? 'bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300' : 'text-ink/70 hover:bg-soft'}`}>
                     <Icon className="h-5 w-5 shrink-0" aria-hidden />
                     {(!collapsed || mobile) && <span className="flex-1 text-left">{it.label}</span>}
                     {(!collapsed || mobile) && (open ? <ChevronDown className="h-4 w-4 shrink-0" aria-hidden /> : <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />)}
@@ -150,7 +150,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                       const ChildIcon = c.icon;
                       return (
                       <Link key={c.id} href={c.href!} aria-current={isActive(c.href) ? 'page' : undefined}
-                        className={`flex items-center gap-2 rounded-[10px] px-3 py-2 text-sm transition-colors ${isActive(c.href) ? 'bg-indigo-50 font-semibold text-indigo-700' : 'text-ink/70 hover:bg-soft'}`}>
+                        className={`flex items-center gap-2 rounded-[10px] px-3 py-2 text-sm transition-colors ${isActive(c.href) ? 'bg-indigo-50 dark:bg-indigo-950 font-semibold text-indigo-700 dark:text-indigo-300' : 'text-ink/70 hover:bg-soft'}`}>
                         <ChildIcon className="h-4 w-4 shrink-0" aria-hidden />{c.label}
                         {c.badge === 'pending' && pending !== null && pending > 0 && <span className="ml-auto rounded-full bg-danger px-2 py-0.5 text-[11px] font-bold text-white">{pending}</span>}
                       </Link>);})}
@@ -158,7 +158,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 </div>;
               }
               return <Link key={it.id} href={it.href!} aria-current={isActive(it.href) ? 'page' : undefined} title={collapsed && !mobile ? it.label : undefined}
-                className={`relative mb-0.5 flex items-center gap-3 rounded-[12px] px-3 py-2.5 text-sm font-medium transition-colors ${isActive(it.href) ? 'bg-indigo-50 text-indigo-700' : 'text-ink/70 hover:bg-soft'}`}>
+                className={`relative mb-0.5 flex items-center gap-3 rounded-[12px] px-3 py-2.5 text-sm font-medium transition-colors ${isActive(it.href) ? 'bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300' : 'text-ink/70 hover:bg-soft'}`}>
                 {isActive(it.href) && <span className="absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-full bg-primary" aria-hidden />}
                 <Icon className="h-5 w-5 shrink-0" aria-hidden />
                 {(!collapsed || mobile) && <span>{it.label}</span>}

@@ -33,7 +33,7 @@ export default function Team() {
   const savePerms = async () => { try { await patch(`/admin/team/${edit.id}`, { permissions: permsToDict(edit.permissions || []) }); setMsg('Permissions saved.'); setEdit(null); load(); } catch(er:any){ setErr(er); } };
   const resetPw = async (a:any) => { try { const j:any = await post(`/admin/team/${a.id}/reset-link`, {}); setResetLink(j.reset_link || j.reset_url || ''); setMsg('One-time password reset link created — it works once and expires. Share it directly with this admin.'); } catch(er:any){ setErr(er); } };
   return <>
-    {msg && <p className="mb-3 rounded-[12px] bg-green-50 p-3 text-sm font-medium text-green-800">{msg}</p>}
+    {msg && <p className="mb-3 rounded-[12px] bg-green-50 dark:bg-green-950 p-3 text-sm font-medium text-green-800 dark:text-green-300">{msg}</p>}
     {resetLink && <div className="mb-3"><p className="mb-1 text-sm font-semibold">One-time password reset link</p><CopyField value={resetLink} /></div>}
     {err && <div className="mb-3"><Err error={err} onRetry={load} /></div>}
     <div className="grid gap-4 lg:grid-cols-2">

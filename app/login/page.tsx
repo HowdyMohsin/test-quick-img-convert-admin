@@ -48,7 +48,7 @@ function LoginForm() {
       <Card className="p-6">
         {mustChange ? (
           <form onSubmit={changePw} className="space-y-4">
-            <p className="rounded-[12px] bg-amber-50 p-3 text-sm text-amber-800">This is your first sign-in. Choose a new password (at least 12 characters) before continuing.</p>
+            <p className="rounded-[12px] bg-amber-50 p-3 text-sm text-amber-800 dark:text-amber-300">This is your first sign-in. Choose a new password (at least 12 characters) before continuing.</p>
             <Input label="New password" type="password" autoComplete="new-password" value={newPw} onChange={(e: any) => setNewPw(e.target.value)} required minLength={12} />
             <Input label="Confirm new password" type="password" autoComplete="new-password" value={confirmPw} onChange={(e: any) => setConfirmPw(e.target.value)} required minLength={12} />
             {err && <p role="alert" className="text-sm font-medium text-danger">{err}</p>}
@@ -60,7 +60,7 @@ function LoginForm() {
             <Input label="Password" type={showPw ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e: any) => setPassword(e.target.value)} required placeholder="Your password"
               action={<button type="button" onClick={() => setShowPw(v => !v)} aria-label={showPw ? 'Hide password' : 'Show password'} className="rounded px-1 text-xs font-semibold text-primary hover:underline">{showPw ? 'Hide' : 'Show'}</button>} />
             {needTotp && <Input label="Authenticator code" inputMode="numeric" autoComplete="one-time-code" value={totp} onChange={(e: any) => setTotp(e.target.value)} required placeholder="6-digit code" />}
-            {lockout > 0 && <p role="alert" className="rounded-[12px] bg-red-50 p-3 text-sm font-medium text-danger">Too many attempts. Try again in {Math.floor(lockout / 60)}:{String(lockout % 60).padStart(2, '0')}.</p>}
+            {lockout > 0 && <p role="alert" className="rounded-[12px] bg-red-50 dark:bg-red-950 p-3 text-sm font-medium text-danger">Too many attempts. Try again in {Math.floor(lockout / 60)}:{String(lockout % 60).padStart(2, '0')}.</p>}
             {err && !lockout && <p role="alert" className="text-sm font-medium text-danger">{err}</p>}
             <Btn type="submit" disabled={busy || lockout > 0} className="w-full">{busy ? 'Signing in…' : 'Sign in'}</Btn>
             <p className="text-center text-xs text-muted">No default credentials exist. Ask your server administrator to create the first admin account.</p>

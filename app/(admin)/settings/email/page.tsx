@@ -88,6 +88,7 @@ export default function EmailSettings() {
   const [openKey, setOpenKey] = React.useState<string | null>(null);
   const [versions, setVersions] = React.useState<Record<string, any[]>>({});
   const [versionsLoading, setVersionsLoading] = React.useState<string | null>(null);
+  const [openVersionId, setOpenVersionId] = React.useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = React.useState<string | null>(null);
   const [restoringId, setRestoringId] = React.useState<number | null>(null);
 
@@ -251,6 +252,10 @@ export default function EmailSettings() {
     } catch(e:any){ setTplErr(e); }
   };
   const deleteTpl = async (key: string) => {
+    // test_email is the default test-mail template and cannot be deleted
+    // (the backend refuses it too) — its Delete button is hidden, this
+    // is only a safety net.
+    if (key === 'test_email') { setTplErr({ message: 'The test email template is the default and cannot be deleted.' }); return; }
     setTplErr(null); setTplMsg('');
     try {
       await del(`/admin/settings/email-templates/${key}`);
@@ -290,7 +295,7 @@ export default function EmailSettings() {
   // as `via`.
   const testBlock = (<div className="border-t border-line pt-4">
     <Input label="Send test to (optional)" type="email" placeholder="Leave empty to use your own admin address" value={testTo} onChange={(e:any)=>setTestTo(e.target.value)} />
-    <div className="mt-3 flex items-center gap-3"><Btn variant="secondary" onClick={smtpCheck}>Send test email</Btn>{testMsg && <p className="text-sm font-medium text-green-800">{testMsg}</p>}</div>
+    <div className="mt-3 flex items-center gap-3"><Btn variant="secondary" onClick={smtpCheck}>Send test email</Btn>{testMsg && <p className="text-sm font-medium text-green-800 dark:text-green-300">{testMsg}</p>}</div>
     {testErr && <p role="alert" className="mt-2 text-sm font-medium text-danger">{testErr.message || 'Could not send the check email.'}</p>}
     <p className="mt-2 text-xs text-muted">The check sends a real message using the active provider. Leave the address empty to send to your own admin address.</p>
   </div>);
@@ -303,14 +308,14 @@ export default function EmailSettings() {
       <Card><CardHead title="Active provider" sub="Only one setup sends mail at a time. Changing this saves immediately." /><div className="space-y-3 p-5">
         <div className="flex flex-wrap gap-3" role="radiogroup" aria-label="Active email provider">
           {([['smtp', 'SMTP'], ['resend', 'Resend']] as const).map(([value, label]) => (
-            <label key={value} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium ${provider === value ? 'border-primary bg-indigo-50 text-primary' : 'border-line text-ink hover:bg-soft'}`}>
+            <label key={value} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium ${provider === value ? 'border-primary bg-indigo-50 dark:bg-indigo-950 text-primary' : 'border-line text-ink hover:bg-soft'}`}>
               <input type="radio" name="email-provider" value={value} checked={provider === value} onChange={() => setProviderFn(value)} className="accent-indigo-600" />
               {label}
               {provider === value && <Badge tone="success">Active</Badge>}
             </label>
           ))}
         </div>
-        {providerMsg && <p className="text-sm font-medium text-green-800">{providerMsg}</p>}
+        {providerMsg && <p className="text-sm font-medium text-green-800 dark:text-green-300">{providerMsg}</p>}
         {providerErr && <p role="alert" className="text-sm font-medium text-danger">{providerErr.message || 'Could not switch provider.'}</p>}
       </div></Card>
       {provider === 'smtp' && <Card><CardHead title="SMTP" sub="Standard mail server settings for verification, resets, receipts and grace notices." action={activeBadge} /><div className="space-y-3 p-5">
@@ -320,7 +325,7 @@ export default function EmailSettings() {
         <Input label={secretLabel('SMTP password', 'smtp_password')} type={showPw ? 'text' : 'password'} placeholder="Not set" value={s.smtp_password || ''} onChange={(e:any)=>setS({...s, smtp_password: e.target.value})} action={eyeButton(showPw, ()=>setShowPw(!showPw), showPw ? 'Hide SMTP password' : 'Show SMTP password')} />
         <Input label="From address" type="email" value={s.smtp_from || ''} onChange={(e:any)=>setS({...s, smtp_from: e.target.value})} />
         <p className="text-xs text-muted">The password is shown as stored — the field hides it behind dots, and the eye icon reveals it. Click into the field and edit it in place to change it.</p>
-        <div className="flex items-center gap-3"><Btn onClick={saveSmtp}>Save SMTP settings</Btn>{smtpMsg && <p className="text-sm font-medium text-green-800">{smtpMsg}</p>}</div>
+        <div className="flex items-center gap-3"><Btn onClick={saveSmtp}>Save SMTP settings</Btn>{smtpMsg && <p className="text-sm font-medium text-green-800 dark:text-green-300">{smtpMsg}</p>}</div>
         {smtpErr && <p role="alert" className="text-sm font-medium text-danger">{smtpErr.message || 'Could not save SMTP settings.'}</p>}
         {testBlock}
       </div></Card>}
@@ -328,7 +333,7 @@ export default function EmailSettings() {
         <Input label={secretLabel('Resend API key', 'resend_api_key')} type={showKey ? 'text' : 'password'} placeholder="Not set" value={s.resend_api_key || ''} onChange={(e:any)=>setS({...s, resend_api_key: e.target.value})} action={eyeButton(showKey, ()=>setShowKey(!showKey), showKey ? 'Hide Resend API key' : 'Show Resend API key')} />
         <Input label="Resend from address" type="email" value={s.resend_from || ''} onChange={(e:any)=>setS({...s, resend_from: e.target.value})} placeholder="onboarding@resend.dev" />
         <p className="text-xs text-muted">The key is shown as stored — the field hides it behind dots, and the eye icon reveals it. Click into the field and edit it in place to change it.</p>
-        <div className="flex items-center gap-3"><Btn onClick={saveResend}>Save Resend settings</Btn>{resendMsg && <p className="text-sm font-medium text-green-800">{resendMsg}</p>}</div>
+        <div className="flex items-center gap-3"><Btn onClick={saveResend}>Save Resend settings</Btn>{resendMsg && <p className="text-sm font-medium text-green-800 dark:text-green-300">{resendMsg}</p>}</div>
         {resendErr && <p role="alert" className="text-sm font-medium text-danger">{resendErr.message || 'Could not save Resend settings.'}</p>}
         {testBlock}
       </div></Card>}
@@ -338,16 +343,16 @@ export default function EmailSettings() {
           <Input label="Reset code length" type="number" min={4} max={12} value={s.otp_reset_length ?? ''} onChange={(e:any)=>setS({...s, otp_reset_length: e.target.value})} placeholder="8" />
         </div>
         <p className="text-xs text-muted">Each code is 4 to 12 digits. The verification code is sent at sign-up and sign-in; the reset code is sent when a password is forgotten.</p>
-        <div className="flex items-center gap-3"><Btn onClick={saveOtp}>Save code lengths</Btn>{otpMsg && <p className="text-sm font-medium text-green-800">{otpMsg}</p>}</div>
+        <div className="flex items-center gap-3"><Btn onClick={saveOtp}>Save code lengths</Btn>{otpMsg && <p className="text-sm font-medium text-green-800 dark:text-green-300">{otpMsg}</p>}</div>
         {otpErr && <p role="alert" className="text-sm font-medium text-danger">{otpErr.message || 'Could not save code lengths.'}</p>}
       </div></Card>
-      <Card><CardHead title="Templates" sub="Manage template names here. Add a name, or delete a template — its previous version is saved first, so you can restore it below. The code itself is edited on the Email Templates page." /><div className="space-y-3 p-5">
+      <Card><CardHead title="Templates" sub="Manage template names here. Add a name, or delete a template — its previous version is saved first, so you can restore it below. The test_email template is the default and cannot be deleted. The code itself is edited on the Email Templates page." /><div className="space-y-3 p-5">
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-[220px] flex-1"><Input label="Template name" value={newKey} onChange={(e:any)=>setNewKey(e.target.value)} placeholder="e.g. welcome_reminder" /></div>
           <Btn onClick={addTpl}>Add template</Btn>
         </div>
         <p className="text-xs text-muted">Names use lowercase letters, numbers and underscores. A new template starts empty — add its code on the Email Templates page.</p>
-        {tplMsg && <p className="text-sm font-medium text-green-800">{tplMsg}</p>}
+        {tplMsg && <p className="text-sm font-medium text-green-800 dark:text-green-300">{tplMsg}</p>}
         {tplErr && <p role="alert" className="text-sm font-medium text-danger">{tplErr.message || 'Could not save the template.'}</p>}
         {tpls.length === 0 ? (
           <p className="text-sm text-muted">No templates yet. Add a template name above.</p>
@@ -360,14 +365,18 @@ export default function EmailSettings() {
               return (
               <div key={t.key} className="overflow-hidden rounded-[12px] border border-line">
                 <div className="flex items-center gap-2 bg-soft px-3 py-2.5">
-                  <button type="button" aria-label={openKey===t.key ? 'Collapse template' : 'Expand template'} onClick={()=>toggleRow(t.key)} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink transition hover:bg-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                  <button type="button" aria-label={openKey===t.key ? 'Collapse template' : 'Expand template'} onClick={()=>toggleRow(t.key)} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink transition hover:bg-slate-200 dark:hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: openKey===t.key ? 'rotate(180deg)' : 'none', transition: 'transform 150ms' }}><path d="m6 9 6 6 6-6" /></svg>
                   </button>
                   <button type="button" onClick={()=>setSelTpl(t.key)} className="min-w-0 flex-1 text-left text-sm font-semibold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded">
                     {t.key}
-                    {selTpl===t.key && <span className="ml-2 rounded-md bg-indigo-100 px-1.5 py-0.5 text-xs font-semibold text-primary">Selected</span>}
+                    {selTpl===t.key && <span className="ml-2 rounded-md bg-indigo-100 dark:bg-indigo-900/60 px-1.5 py-0.5 text-xs font-semibold text-primary">Selected</span>}
                   </button>
-                  <button type="button" onClick={()=>setDeleteTarget(t.key)} className="shrink-0 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-danger transition hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">Delete</button>
+                  {t.key === 'test_email' ? (
+                    <span className="shrink-0 rounded-md bg-indigo-100 dark:bg-indigo-900/60 px-2 py-0.5 text-xs font-semibold text-primary" title="The default test-mail template cannot be deleted">Default</span>
+                  ) : (
+                    <button type="button" onClick={()=>setDeleteTarget(t.key)} className="shrink-0 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950 px-2.5 py-1 text-xs font-semibold text-danger transition hover:bg-red-100 dark:hover:bg-red-900/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">Delete</button>
+                  )}
                 </div>
                 {openKey===t.key && (
                   <div className="space-y-4 border-t border-line p-4">
@@ -379,7 +388,7 @@ export default function EmailSettings() {
                       </div>
                       <div>
                         <p className="mb-1 text-sm font-medium text-ink">Preview</p>
-                        <div className="rounded-[12px] border border-line bg-white px-4 py-3">
+                        <div className="rounded-[12px] border border-line bg-white px-4 py-3 dark:bg-slate-900">
                           <p className="text-xs text-muted">To: Test User &lt;test@example.com&gt;</p>
                           <p className="mt-1 text-base font-semibold text-ink">{previewSubject || <span className="font-normal italic text-muted">(No subject)</span>}</p>
                           <div className="mt-2 text-sm leading-relaxed text-ink">
@@ -402,15 +411,53 @@ export default function EmailSettings() {
                         <p className="text-sm text-muted">No saved versions yet. A version is saved when this template is changed or deleted.</p>
                       ) : (
                         <div className="space-y-2">
-                          {versions[t.key].map((v:any)=>(
-                            <div key={v.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-line px-3 py-2">
-                              <span className="text-sm font-semibold text-ink">Version {v.version}</span>
-                              <Badge tone={v.action==='deleted' ? 'danger' : 'soft'}>{v.action}</Badge>
-                              <span className="text-xs text-muted">{v.created_at ? new Date(v.created_at).toLocaleString() : ''}</span>
-                              <span className="min-w-0 flex-1 truncate text-xs text-muted">{v.subject || '(No subject)'}</span>
-                              <Btn variant="secondary" disabled={restoringId===v.id} onClick={()=>restoreVersion(t.key, v.id)}>{restoringId===v.id ? 'Restoring…' : 'Restore'}</Btn>
+                          {versions[t.key].map((v:any)=>{
+                            const vOpen = openVersionId === v.id;
+                            const vDate = v.created_at ? new Date(v.created_at) : null;
+                            const vPreviewSubject = fillPlaceholders(v.subject);
+                            const vPreviewBody = fillPlaceholders(v.body);
+                            const vBodyIsHtml = looksLikeHtml(vPreviewBody);
+                            return (
+                            <div key={v.id} className="overflow-hidden rounded-lg border border-line">
+                              <div className="flex flex-wrap items-center gap-2 bg-soft px-3 py-2">
+                                <button type="button" aria-label={vOpen ? 'Collapse version' : 'Expand version'} onClick={()=>setOpenVersionId(vOpen ? null : v.id)} className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink transition hover:bg-slate-200 dark:hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: vOpen ? 'rotate(180deg)' : 'none', transition: 'transform 150ms' }}><path d="m6 9 6 6 6-6" /></svg>
+                                </button>
+                                <span className="text-sm font-semibold text-ink">Version {v.version}</span>
+                                <Badge tone={v.action==='deleted' ? 'danger' : 'soft'}>{v.action}</Badge>
+                                {v.role && <Badge tone="primary">{v.role}</Badge>}
+                                {v.changed_by && <span className="max-w-[220px] truncate text-xs text-muted" title={v.changed_by}>{v.changed_by}</span>}
+                                {vDate && <span className="text-xs text-muted">{vDate.toLocaleDateString()}</span>}
+                                {vDate && <span className="text-xs text-muted">{vDate.toLocaleTimeString()}</span>}
+                                <span className="min-w-0 flex-1 truncate text-xs text-muted">{v.subject || '(No subject)'}</span>
+                                <Btn variant="secondary" disabled={restoringId===v.id} onClick={()=>restoreVersion(t.key, v.id)}>{restoringId===v.id ? 'Restoring…' : 'Restore'}</Btn>
+                              </div>
+                              {vOpen && (
+                                <div className="grid gap-4 border-t border-line p-4 lg:grid-cols-2">
+                                  <div>
+                                    <p className="mb-1 text-sm font-medium text-ink">Code</p>
+                                    <p className="mb-1 text-xs text-muted">Subject: {v.subject || <span className="italic">(No subject)</span>}</p>
+                                    <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-[12px] bg-soft p-3 font-mono text-xs text-ink">{v.body || '(Empty body)'}</pre>
+                                  </div>
+                                  <div>
+                                    <p className="mb-1 text-sm font-medium text-ink">Preview</p>
+                                    <div className="rounded-[12px] border border-line bg-white px-4 py-3 dark:bg-slate-900">
+                                      <p className="text-xs text-muted">To: Test User &lt;test@example.com&gt;</p>
+                                      <p className="mt-1 text-base font-semibold text-ink">{vPreviewSubject || <span className="font-normal italic text-muted">(No subject)</span>}</p>
+                                      <div className="mt-2 text-sm leading-relaxed text-ink">
+                                        {vPreviewBody ? (vBodyIsHtml
+                                          ? <div dangerouslySetInnerHTML={{ __html: vPreviewBody }} />
+                                          : <div className="whitespace-pre-wrap">{vPreviewBody}</div>)
+                                        : <p className="italic text-muted">(Empty body)</p>}
+                                      </div>
+                                    </div>
+                                    <p className="mt-2 text-xs text-muted">Preview uses sample data: code 123456, name Test User, plan Pro, reference REF-1234, amount $9.00, reason Welcome, date today.</p>
+                                  </div>
+                                </div>
+                              )}
                             </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       ))}
                     </div>

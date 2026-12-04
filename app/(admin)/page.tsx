@@ -87,7 +87,7 @@ export default function Dashboard() {
   const setPreset = (days: number, label: string) => { const to = new Date(); setRange({ label, from: toISO(addDays(to, -(days - 1))), to: toISO(to) }); };
   return <>
     {err && <Err error={err} onRetry={load} />}
-    {msg && <p className="mb-3 animate-fade-in rounded-[12px] bg-green-50 p-3 text-sm font-medium text-green-800">{msg}</p>}
+    {msg && <p className="mb-3 animate-fade-in rounded-[12px] bg-green-50 dark:bg-green-950 p-3 text-sm font-medium text-green-800 dark:text-green-300">{msg}</p>}
     {loading && !d ? <>
       {/* Skeleton loading state for the dashboard: shimmer blocks in the
           shape of the real content instead of a bare spinner. */}
@@ -110,7 +110,7 @@ export default function Dashboard() {
       <Card className="min-w-0"><CardHead title="Conversions" sub={rangeText} />
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
           {PRESETS.map(p => <button key={p.label} type="button" onClick={() => setPreset(p.days, p.label)}
-            className={`rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${range.label === p.label ? 'bg-primary text-white' : 'bg-soft text-ink hover:bg-slate-200'}`}>{p.label}</button>)}
+            className={`rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${range.label === p.label ? 'bg-primary text-white' : 'bg-soft text-ink hover:bg-slate-200 dark:hover:bg-slate-700'}`}>{p.label}</button>)}
           <DateRangePicker value={{ from: range.from, to: range.to }} onChange={(from, to) => setRange({ label: 'Custom range', from, to })} />
           <span className="ml-auto flex gap-1 rounded-[10px] border border-line p-0.5">
             <button type="button" aria-label="Line graph" title="Line graph" onClick={() => setChartType('line')} className={`rounded-[8px] p-1.5 transition-colors ${chartType === 'line' ? 'bg-primary text-white' : 'text-muted hover:bg-soft'}`}><TrendingUp size={16} /></button>
@@ -131,7 +131,7 @@ export default function Dashboard() {
       <Card><CardHead title="Top conversion pairs" sub="Most used pairs in the last 30 days" />
         <div className="divide-y divide-line">{top.length ? top.map((t:any,i:number)=><div key={i} className="flex items-center justify-between px-5 py-3 text-sm transition-colors hover:bg-soft/50"><span className="font-semibold">{t.pair || t.pair_slug || t.from + ' → ' + t.to}</span><span className="text-muted">{fmt(t.count ?? t.conversions)} conversions</span></div>) : <Empty title="No pairs yet" sub="Top pairs appear once conversions are recorded." />}</div></Card>
     </div>
-    {disabled.length > 0 && <Card className="mt-4 border-amber-200 bg-amber-50 p-4"><p className="font-semibold text-amber-800">Disabled pairs</p>{disabled.map((x:any,i:number)=><p key={i} className="text-sm text-amber-700">{x.pair_slug || x.pair}: {x.last_error || 'disabled'}</p>)}</Card>}
+    {disabled.length > 0 && <Card className="mt-4 border-amber-200 bg-amber-50 p-4"><p className="font-semibold text-amber-800 dark:text-amber-300">Disabled pairs</p>{disabled.map((x:any,i:number)=><p key={i} className="text-sm text-amber-700">{x.pair_slug || x.pair}: {x.last_error || 'disabled'}</p>)}</Card>}
     <div className="mt-4 grid gap-4 lg:grid-cols-2">
       <Card><CardHead title="Recent errors" sub="Latest engine and conversion errors" />
         <div className="divide-y divide-line">{errors.length ? errors.slice(0,8).map((e:any,i:number)=><div key={i} className="px-5 py-3 text-sm transition-colors hover:bg-soft/50"><span className="font-semibold">{e.error_code || e.code || 'error'}</span> <span className="text-muted">{e.message || e.pair_slug || ''} · {timeAgo(e.ts || e.created_at)}</span></div>) : <Empty title="No recent errors" sub="Errors from the conversion pipeline will appear here." />}</div></Card>

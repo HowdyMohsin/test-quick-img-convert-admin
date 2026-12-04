@@ -29,14 +29,14 @@ export default function UserDetail({ params }: { params: { id: string } }) {
   if (err && !u) return <Err error={err} onRetry={load} />;
   const sub = u.subscription || {}; const usage = u.usage || {};
   return <>
-    {msg && <p className="mb-3 rounded-[12px] bg-green-50 p-3 text-sm font-medium text-green-800">{msg}</p>}
+    {msg && <p className="mb-3 rounded-[12px] bg-green-50 dark:bg-green-950 p-3 text-sm font-medium text-green-800 dark:text-green-300">{msg}</p>}
     {err && <div className="mb-3"><Err error={err} /></div>}
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><p className="text-lg font-bold">{u.display_name || '—'}</p><p className="text-muted">{u.email} {(u.email_verified_at || u.email_verified) ? <Badge tone="success">Verified</Badge> : <Badge tone="warn">Unverified</Badge>}</p>
       <p className="mt-1 text-sm text-muted">Member since {fmtDate(u.created_at)} · Last seen {timeAgo(u.last_seen_at || u.last_login_at)}</p></div>
       <div className="flex gap-2">{u.banned ? <Btn variant="success" onClick={()=>act(()=>post(`/admin/users/${u.id}/unban`,{}),'User unbanned.')}>Unban</Btn> : <Btn variant="danger" onClick={()=>setBanOpen(true)}>Ban user</Btn>}
       <Btn variant="secondary" onClick={()=>act(()=>post(`/admin/users/${u.id}/force-signout`,{}),'All sessions signed out.')}>Force sign-out</Btn></div></div>
-    {u.banned && <p className="mt-3 rounded-[12px] bg-red-50 p-3 text-sm text-red-800">Banned: {u.ban_reason || 'No reason recorded.'}</p>}
+    {u.banned && <p className="mt-3 rounded-[12px] bg-red-50 dark:bg-red-950 p-3 text-sm text-red-800 dark:text-red-300">Banned: {u.ban_reason || 'No reason recorded.'}</p>}
     <div className="mt-4"><Tabs tabs={[{id:'overview',label:'Overview'},{id:'subscription',label:'Subscription'},{id:'payments',label:'Payments'},{id:'jobs',label:'Jobs'},{id:'notes',label:'Notes'}]} active={tab} onChange={setTab} /></div>
     {tab==='overview' && <div className="mt-4 grid gap-4 lg:grid-cols-2">
       <Card><CardHead title="Usage" sub="Conversions against the plan limit" /><div className="space-y-2 p-5 text-sm"><p>Today: <b>{fmt(usage.today?.used ?? usage.used_today)} / {fmt(usage.today?.limit ?? usage.daily_limit)}</b></p><p>This month: <b>{fmt(usage.month?.used ?? usage.used_month)}</b></p><p>Plan: <Badge tone="primary">{u.plan || 'free'}</Badge></p></div></Card>

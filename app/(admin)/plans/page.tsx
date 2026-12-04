@@ -102,7 +102,7 @@ export default function Plans() {
     } catch (e: any) { setArchiveErr(e); } finally { setArchiving(false); }
   };
   return <>
-    {msg && <p className="mb-3 rounded-[12px] bg-green-50 p-3 text-sm font-medium text-green-800">{msg}</p>}
+    {msg && <p className="mb-3 rounded-[12px] bg-green-50 dark:bg-green-950 p-3 text-sm font-medium text-green-800 dark:text-green-300">{msg}</p>}
     {err && <div className="mb-3"><Err error={err} onRetry={load} /></div>}
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <p className="text-sm text-muted">{loading ? 'Loading plans…' : `${rows.length} plan${rows.length === 1 ? '' : 's'} · changes go live immediately, no deploy needed`}</p>
@@ -126,7 +126,7 @@ export default function Plans() {
       <div className="space-y-3">
         <p className="text-sm">Archive <b>{archiveTarget?.name}</b> ({money(archiveTarget?.price_cents)}/mo)? The plan stops being offered to new subscribers.</p>
         <p className="rounded-[12px] bg-soft p-3 text-sm text-muted">Existing subscribers keep their plan (grandfathered) — archiving never cancels anyone.</p>
-        {archiveErr && <p className="rounded-[12px] border border-red-200 bg-red-50 p-3 text-sm font-medium text-danger">{String(archiveErr.message || archiveErr)}</p>}
+        {archiveErr && <p className="rounded-[12px] border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950 p-3 text-sm font-medium text-danger">{String(archiveErr.message || archiveErr)}</p>}
         <div className="flex justify-end gap-2"><Btn variant="secondary" disabled={archiving} onClick={()=>setArchiveTarget(null)}>Cancel</Btn><Btn variant="danger" disabled={archiving} onClick={archive}>{archiving ? 'Archiving…' : 'Archive plan'}</Btn></div>
       </div>
     </Modal>

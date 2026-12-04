@@ -37,7 +37,7 @@ export default function Formats() {
   };
   const filtered = rows.filter((r:any)=>{ const s = `${r.pair_slug||''} ${r.from_slug||''} ${r.to_slug||''}`.toLowerCase(); return (!q || s.includes(q.toLowerCase())) && (!filter || r.status===filter); });
   return <>
-    {msg && <p className="mb-3 rounded-[12px] bg-green-50 p-3 text-sm font-medium text-green-800">{msg}</p>}
+    {msg && <p className="mb-3 rounded-[12px] bg-green-50 dark:bg-green-950 p-3 text-sm font-medium text-green-800 dark:text-green-300">{msg}</p>}
     {err && <div className="mb-3"><Err error={err} onRetry={load} /></div>}
     <Card><div className="flex flex-wrap items-center gap-3 p-4">
       <div className="min-w-[200px] flex-1"><Input label="" placeholder="Filter pairs, e.g. jpg to png…" value={q} onChange={(e:any)=>setQ(e.target.value)} /></div>

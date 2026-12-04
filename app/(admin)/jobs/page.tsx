@@ -15,7 +15,7 @@ export default function Jobs() {
   const act = async (id:string, a:string) => { try { await post(`/admin/jobs/${id}/${a}`, {}); setMsg(`Job ${a==='cancel'?'cancelled':a==='retry'?'queued for retry':a}.`); load(); } catch(e:any){ setErr(e); } };
   const purge = async () => { setPurging(true); try { await post('/admin/jobs/purge-expired', {}); setMsg('Expired jobs purged.'); setPurgeOpen(false); load(); } catch(e:any){ setErr(e); setPurgeOpen(false); } finally { setPurging(false); } };
   return <>
-    {msg && <p className="mb-3 rounded-[12px] bg-green-50 p-3 text-sm font-medium text-green-800">{msg}</p>}
+    {msg && <p className="mb-3 rounded-[12px] bg-green-50 dark:bg-green-950 p-3 text-sm font-medium text-green-800 dark:text-green-300">{msg}</p>}
     {err && <div className="mb-3"><Err error={err} onRetry={load} /></div>}
     <Card><div className="flex flex-wrap gap-3 p-4"><Select label="" value={status} onChange={(e:any)=>setStatus(e.target.value)}><option value="">All statuses</option><option value="queued">Queued</option><option value="running">Running</option><option value="done">Done</option><option value="failed">Failed</option><option value="canceled">Canceled</option></Select>
     <Btn variant="secondary" onClick={load}>Refresh</Btn>

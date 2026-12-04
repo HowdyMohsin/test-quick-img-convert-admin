@@ -12,7 +12,7 @@ export default function Requests() {
   React.useEffect(load, [load]);
   const decide = async (id: string, action: string, body?: any) => { try { await post(`/admin/payments/requests/${id}/${action}`, body||{}); setMsg(action==='approve' ? 'Approved — plan upgraded, receipt emailed, user notified.' : 'Request rejected.'); setSel(null); load(); } catch (e:any) { setErr(e); } };
   return <>
-    {msg && <p className="mb-3 rounded-[12px] bg-green-50 p-3 text-sm font-medium text-green-800">{msg}</p>}
+    {msg && <p className="mb-3 rounded-[12px] bg-green-50 dark:bg-green-950 p-3 text-sm font-medium text-green-800 dark:text-green-300">{msg}</p>}
     <Card><div className="flex flex-wrap gap-2 p-4">{['pending','approved','rejected','expired','all'].map(s=><button key={s} onClick={()=>setStatus(s)} className={`rounded-full px-4 py-2 text-sm font-semibold ${status===s?'bg-primary text-white':'bg-soft'}`}>{s[0].toUpperCase()+s.slice(1)}</button>)}</div>
     {err && <div className="px-4 pb-4"><Err error={err} onRetry={load} /></div>}
     {loading ? <Spinner /> : rows.length===0 ? <Empty title="No requests here" sub="Manual payment requests awaiting a decision will appear here." /> :

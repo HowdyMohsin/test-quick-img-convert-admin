@@ -12,7 +12,7 @@ export default function Webhooks() {
   React.useEffect(load, [load]);
   const replay = async (e:any) => { try { await post(`/admin/payments/webhooks/${e.event_id || e.id}/replay`, {}); setMsg('Webhook replayed.'); load(); } catch (er:any) { setErr(er); } };
   return <>
-    {msg && <p className="mb-3 rounded-[12px] bg-green-50 p-3 text-sm font-medium text-green-800">{msg}</p>}
+    {msg && <p className="mb-3 rounded-[12px] bg-green-50 dark:bg-green-950 p-3 text-sm font-medium text-green-800 dark:text-green-300">{msg}</p>}
     <Card><div className="flex gap-3 p-4"><Select label="" value={provider} onChange={(e:any)=>setProvider(e.target.value)}><option value="">All providers</option><option value="paddle">Paddle</option><option value="lemonsqueezy">Lemon Squeezy</option><option value="stripe">Stripe</option></Select><Btn variant="secondary" onClick={load}>Refresh</Btn></div>
     {err && <div className="px-4 pb-4"><Err error={err} onRetry={load} /></div>}
     {loading ? <Spinner /> : rows.length===0 ? <Empty title="No webhook events yet" sub="Signed webhook events from automatic providers will be listed here." /> :

@@ -15,16 +15,16 @@ export function CardHead({ title, sub, action }: any) {
 }
 export function Btn({ children, onClick, variant = 'primary', disabled, type = 'button', className = '' }: any) {
   const styles: any = {
-    primary: 'bg-primary text-white hover:bg-indigo-700',
-    secondary: 'bg-soft text-ink border border-line hover:bg-slate-200',
+    primary: 'bg-primary text-white hover:bg-indigo-700 dark:hover:bg-indigo-500',
+    secondary: 'bg-soft text-ink border border-line hover:bg-slate-200 dark:hover:bg-slate-700',
     danger: 'bg-danger text-white hover:bg-red-700',
-    ghost: 'text-primary hover:bg-indigo-50',
+    ghost: 'text-primary hover:bg-indigo-50 dark:hover:bg-indigo-950',
     success: 'bg-success text-white hover:bg-green-700',
   };
   return <button type={type} disabled={disabled} onClick={onClick} className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[12px] px-4 py-2 text-sm font-semibold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${styles[variant]} ${className}`}>{children}</button>;
 }
 export function Badge({ children, tone = 'soft' }: any) {
-  const tones: any = { soft: 'bg-soft text-ink', success: 'bg-green-100 text-green-800', warn: 'bg-amber-100 text-amber-800', danger: 'bg-red-100 text-red-800', primary: 'bg-indigo-100 text-primary', muted: 'bg-slate-100 text-muted' };
+  const tones: any = { soft: 'bg-soft text-ink', success: 'bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300', warn: 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300', danger: 'bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300', primary: 'bg-indigo-100 dark:bg-indigo-900/60 text-primary', muted: 'bg-slate-100 dark:bg-slate-800 text-muted' };
   return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${tones[tone] || tones.soft}`}>{children}</span>;
 }
 export function Input({ label, action, ...props }: any) {
@@ -44,7 +44,7 @@ export function Textarea({ label, ...props }: any) {
 }
 export function Switch({ checked, onChange, label }: any) {
   return <button type="button" role="switch" aria-checked={!!checked} aria-label={label || 'Toggle'} onClick={() => onChange(!checked)}
-    className={`relative h-6 w-11 shrink-0 rounded-full transition ${checked ? 'bg-primary' : 'bg-slate-300'}`}>
+    className={`relative h-6 w-11 shrink-0 rounded-full transition ${checked ? 'bg-primary' : 'bg-slate-300 dark:bg-slate-600'}`}>
     <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? 'left-[22px]' : 'left-0.5'}`} /></button>;
 }
 export function Stat({ label, value, sub, tone }: any) {
@@ -63,8 +63,8 @@ export function Err({ error, onRetry }: any) {
   const msg = /Unexpected token|is not valid JSON|Failed to fetch|NetworkError|Network request failed/i.test(raw)
     ? 'Could not load data. Check the server connection and try again.'
     : (raw || 'Something went wrong');
-  return <Card className="border-red-200 bg-red-50 p-4"><p className="font-semibold text-danger">{msg}</p>
-    {error.hint && <p className="mt-1 text-sm text-red-700">{error.hint}</p>}
+  return <Card className="border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950 p-4"><p className="font-semibold text-danger">{msg}</p>
+    {error.hint && <p className="mt-1 text-sm text-red-700 dark:text-red-300">{error.hint}</p>}
     {onRetry && <div className="mt-3"><Btn variant="secondary" onClick={onRetry}>Retry</Btn></div>}</Card>;
 }
 export function Spinner() { return <div className="flex animate-fade-in items-center gap-2 py-8 text-sm text-muted" role="status"><span className="h-5 w-5 animate-spin rounded-full border-2 border-line border-t-primary" />Loading…</div>; }

@@ -12,7 +12,7 @@ export default function Revenue() {
   const add = async (e:any) => { e.preventDefault(); try { await post('/admin/ads/revenue', entry); setMsg('Revenue entry saved.'); load(); } catch(er:any){ setErr(er); } };
   const importCsv = async (e:any) => { const f = e.target.files?.[0]; if (!f) return; const text = await f.text(); try { await post('/admin/ads/revenue/import', { csv: text }); setMsg('CSV imported.'); load(); } catch(er:any){ setErr(er); } };
   return <>
-    {msg && <p className="mb-3 rounded-[12px] bg-green-50 p-3 text-sm font-medium text-green-800">{msg}</p>}
+    {msg && <p className="mb-3 rounded-[12px] bg-green-50 dark:bg-green-950 p-3 text-sm font-medium text-green-800 dark:text-green-300">{msg}</p>}
     {err && <div className="mb-3"><Err error={err} onRetry={load} /></div>}
     <div className="grid gap-4 lg:grid-cols-2">
       <Card><CardHead title="Daily revenue entry" /><form onSubmit={add} className="space-y-3 p-5">

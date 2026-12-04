@@ -1,7 +1,7 @@
 'use client';
 import React from 'react';
-import { get, patch, del } from '@/lib/api';
-import { Card, CardHead, Btn, Input, Select, Textarea, Err, Spinner, Modal } from '@/components/ui';
+import { get, patch } from '@/lib/api';
+import { Card, CardHead, Btn, Input, Select, Textarea, Err, Spinner } from '@/components/ui';
 
 const TEMPLATES: { key: string; label: string }[] = [
   { key: 'welcome', label: 'Welcome' },
@@ -67,7 +67,7 @@ async function copyToClipboard(text: string): Promise<boolean> {
 }
 
 function MiniBtn({ children, onClick }: any) {
-  return <button type="button" onClick={onClick} className="rounded-lg border border-line bg-soft px-2.5 py-1 text-xs font-semibold text-ink transition hover:bg-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">{children}</button>;
+  return <button type="button" onClick={onClick} className="rounded-lg border border-line bg-soft px-2.5 py-1 text-xs font-semibold text-ink transition hover:bg-slate-200 dark:hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">{children}</button>;
 }
 
 export default function EmailTemplates() {
@@ -82,7 +82,6 @@ export default function EmailTemplates() {
   const [dragOver, setDragOver] = React.useState(false);
   const [copiedCode, setCopiedCode] = React.useState(false);
   const [copiedBody, setCopiedBody] = React.useState(false);
-  const [deleteConfirm, setDeleteConfirm] = React.useState(false);
   const fileRef = React.useRef<HTMLInputElement>(null);
 
   const load = () => { setLoading(true); get('/admin/settings/email').then((j:any)=>setTpls(j.items||j.templates||[])).catch(setErr).finally(()=>setLoading(false)); };
@@ -101,20 +100,6 @@ export default function EmailTemplates() {
 
   const saveTpl = async () => { try { await patch('/admin/settings/email', { templates: [{ key: sel, subject: form.subject, body: form.body }] }); setMsg(`Template "${sel}" saved.`); load(); } catch(e:any){ setErr(e); } };
 
-  // Delete the selected template. The backend saves its current
-  // version first, so it can be restored from Settings → Email.
-  const deleteTpl = async () => {
-    setDeleteConfirm(false);
-    try {
-      await del(`/admin/settings/email-templates/${sel}`);
-      setMsg(`Template "${sel}" deleted. Its previous version was saved — restore it from Settings → Email.`);
-      const remaining = tpls.filter((x:any)=>x.key!==sel);
-      setSel(remaining.length ? remaining[0].key : 'welcome');
-      setForm({ subject:'', body:'' });
-      load();
-    } catch(e:any){ setErr(e); }
-  };
-
   const copyCode = async () => { if (await copyToClipboard(SAMPLE_DATA.code)) { setCopiedCode(true); setTimeout(() => setCopiedCode(false), 1500); } };
   const copyBody = async () => { if (await copyToClipboard(form.body)) { setCopiedBody(true); setTimeout(() => setCopiedBody(false), 1500); } };
 
@@ -124,7 +109,7 @@ export default function EmailTemplates() {
   const hasCode = form.body.includes('{code}');
 
   return <>
-    {msg && <p className="mb-3 rounded-[12px] bg-green-50 p-3 text-sm font-medium text-green-800">{msg}</p>}
+    {msg && <p className="mb-3 rounded-[12px] bg-green-50 dark:bg-green-950 p-3 text-sm font-medium text-green-800 dark:text-green-300">{msg}</p>}
     {err && <div className="mb-3"><Err error={err} onRetry={load} /></div>}
     {loading ? <Spinner /> : <div className="grid items-start gap-4 lg:grid-cols-2">
       <Card><CardHead title="Message editor" sub="Placeholders: {name} {plan} {reference} {amount} {reason} {date} {link} {code}" />
@@ -141,7 +126,7 @@ export default function EmailTemplates() {
               onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
               onDragLeave={() => setDragOver(false)}
               onDrop={(e) => { e.preventDefault(); setDragOver(false); readUpload(e.dataTransfer.files?.[0]); }}
-              className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-[12px] border-2 border-dashed px-4 py-6 text-center transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${dragOver ? 'border-primary bg-indigo-50' : 'border-line bg-soft hover:border-primary'}`}
+              className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-[12px] border-2 border-dashed px-4 py-6 text-center transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${dragOver ? 'border-primary bg-indigo-50 dark:bg-indigo-950' : 'border-line bg-soft hover:border-primary'}`}
             >
               <svg className="h-6 w-6 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
@@ -171,11 +156,10 @@ export default function EmailTemplates() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Btn onClick={saveTpl}>Save template</Btn>
-            <Btn variant="danger" onClick={()=>setDeleteConfirm(true)}>Delete template</Btn>
           </div></div></Card>
       <Card><CardHead title="Live preview" sub="What the user will receive — updates as you type" />
-        <div className="bg-slate-100 p-4 sm:p-5">
-          <div className="overflow-hidden rounded-[12px] border border-line bg-white shadow-sm">
+        <div className="bg-slate-100 dark:bg-slate-800 p-4 sm:p-5">
+          <div className="overflow-hidden rounded-[12px] border border-line bg-white shadow-sm dark:bg-slate-900">
             <div className="border-b border-line px-5 py-4">
               <p className="text-xs text-muted">To: Test User &lt;test@example.com&gt;</p>
               <p className="mt-1 text-base font-semibold text-ink">{previewSubject || <span className="font-normal italic text-muted">(No subject)</span>}</p>
@@ -194,12 +178,5 @@ export default function EmailTemplates() {
           <p className="mt-3 text-xs text-muted">Preview uses sample data: code 123456, name Test User, plan Pro, reference REF-1234, amount $9.00, reason Welcome, date today.</p>
         </div></Card>
     </div>}
-    <Modal open={deleteConfirm} onClose={()=>setDeleteConfirm(false)} title="Delete template?">
-      <p className="text-sm text-ink">Delete template &ldquo;{sel}&rdquo;? Its current version is saved first, so you can restore it from Settings → Email.</p>
-      <div className="mt-4 flex justify-end gap-2">
-        <Btn variant="secondary" onClick={()=>setDeleteConfirm(false)}>Cancel</Btn>
-        <Btn variant="danger" onClick={deleteTpl}>Delete template</Btn>
-      </div>
-    </Modal>
   </>;
 }

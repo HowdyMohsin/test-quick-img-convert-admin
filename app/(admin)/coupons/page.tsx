@@ -13,7 +13,7 @@ export default function Coupons() {
   const create = async (e:any) => { e.preventDefault(); try { await post('/admin/coupons', form); setMsg('Coupon created.'); load(); } catch (er:any){ setErr(er); } };
   const bulkGen = async () => { try { const j:any = await post('/admin/coupons/bulk-generate', bulk); setMsg(`Generated ${j.count ?? bulk.count} coupons.`); load(); } catch(er:any){ setErr(er); } };
   return <>
-    {msg && <p className="mb-3 rounded-[12px] bg-green-50 p-3 text-sm font-medium text-green-800">{msg}</p>}
+    {msg && <p className="mb-3 rounded-[12px] bg-green-50 dark:bg-green-950 p-3 text-sm font-medium text-green-800 dark:text-green-300">{msg}</p>}
     {err && <div className="mb-3"><Err error={err} onRetry={load} /></div>}
     <div className="grid gap-4 lg:grid-cols-2">
       <Card><CardHead title="Create coupon" /><form onSubmit={create} className="space-y-3 p-5">

@@ -11,7 +11,7 @@ export default function General() {
   React.useEffect(load, []);
   const save = async () => { setSaveErr(null); setMsg(''); try { await patch('/admin/settings', s); setMsg('Settings saved.'); } catch(e:any){ setSaveErr(e); } };
   return <>
-    {msg && <p className="mb-3 rounded-[12px] bg-green-50 p-3 text-sm font-medium text-green-800">{msg}</p>}
+    {msg && <p className="mb-3 rounded-[12px] bg-green-50 dark:bg-green-950 p-3 text-sm font-medium text-green-800 dark:text-green-300">{msg}</p>}
     {err && <div className="mb-3"><Err error={err} onRetry={load} /></div>}
     {loading ? <Spinner /> : !loaded ? null : <Card><div className="space-y-3 p-5">
       <p className="text-sm text-muted">Public identity and money settings.</p>

@@ -19,8 +19,8 @@ export default function Providers() {
   const checkCfg = async (p:any) => { try { const j:any = await post(`/admin/payments/providers/${p.key}/check`, {}); setCheck(j.message || 'Configuration looks complete. No charge was created.'); } catch(e:any){ setErr(e); } };
   const saveCfg = async () => { try { await patch(`/admin/payments/providers/${edit.key}/config`, { config: cfg }); setMsg('Configuration saved (stored encrypted, write-only).'); setEdit(null); setCfg({}); load(); } catch(e:any){ setErr(e); } };
   return <>
-    {msg && <p className="mb-3 rounded-[12px] bg-green-50 p-3 text-sm font-medium text-green-800">{msg}</p>}
-    {check && <p className="mb-3 rounded-[12px] bg-indigo-50 p-3 text-sm text-indigo-800">{check}</p>}
+    {msg && <p className="mb-3 rounded-[12px] bg-green-50 dark:bg-green-950 p-3 text-sm font-medium text-green-800 dark:text-green-300">{msg}</p>}
+    {check && <p className="mb-3 rounded-[12px] bg-indigo-50 dark:bg-indigo-950 p-3 text-sm text-indigo-800">{check}</p>}
     {err && <div className="mb-3"><Err error={err} onRetry={load} /></div>}
     {loading ? <Spinner /> : rows.length===0 ? <Empty title="No providers configured" sub="Providers are seeded by the backend; enable one after entering its details." /> :
     <div className="grid gap-4 lg:grid-cols-2">{rows.map((p:any)=><Card key={p.key} className="p-5">

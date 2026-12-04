@@ -27,7 +27,7 @@ export default function Popups() {
   const save = async () => { try { await put(`/admin/ads/popups/${edit.key}`, popupBody(edit, form)); setMsg('Popup saved.'); setEdit(null); load(); } catch(e:any){ setErr(e); } };
   const saveAnn = async (e:any) => { e.preventDefault(); try { await post('/admin/ads/announcements', { body: ann.text, starts_at: ann.starts_at || null, ends_at: ann.ends_at || null, enabled: ann.enabled }); setMsg('Announcement scheduled.'); setAnn({ text:'', starts_at:'', ends_at:'', enabled:true }); load(); } catch(er:any){ setErr(er); } };
   return <>
-    {msg && <p className="mb-3 rounded-[12px] bg-green-50 p-3 text-sm font-medium text-green-800">{msg}</p>}
+    {msg && <p className="mb-3 rounded-[12px] bg-green-50 dark:bg-green-950 p-3 text-sm font-medium text-green-800 dark:text-green-300">{msg}</p>}
     {err && <div className="mb-3"><Err error={err} onRetry={load} /></div>}
     {loading ? <Spinner /> : <div className="grid gap-4 lg:grid-cols-2">
       <Card><CardHead title="Popups" sub="One editor per popup; frequency and pages are enforced by the web app." />

@@ -11,7 +11,7 @@ export default function Limits() {
   React.useEffect(load, []);
   const save = async () => { try { await patch('/admin/settings', { retention_hours: s.retention_hours, upload_rate_per_min: s.upload_rate_per_min, convert_rate_per_min: s.convert_rate_per_min, max_batch: s.max_batch, max_file_mb: s.max_file_mb }); setMsg('Limits saved.'); } catch(e:any){ setErr(e); } };
   return <>
-    {msg && <p className="mb-3 rounded-[12px] bg-green-50 p-3 text-sm font-medium text-green-800">{msg}</p>}
+    {msg && <p className="mb-3 rounded-[12px] bg-green-50 dark:bg-green-950 p-3 text-sm font-medium text-green-800 dark:text-green-300">{msg}</p>}
     {err && <div className="mb-3"><Err error={err} onRetry={load} /></div>}
     {loading ? <Spinner /> : <Card><CardHead title="Limits and retention" /><div className="space-y-3 p-5">
       <div className="grid grid-cols-2 gap-3"><Input label="Retention (hours)" type="number" min={1} value={s.retention_hours??24} onChange={(e:any)=>setS({...s,retention_hours:Number(e.target.value)})} />

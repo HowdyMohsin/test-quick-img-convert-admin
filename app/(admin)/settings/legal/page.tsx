@@ -11,8 +11,8 @@ export default function Legal() {
   React.useEffect(load, []);
   const save = async () => { try { await patch('/admin/settings', { privacy_policy: s.privacy_policy, terms: s.terms, owner_name: s.owner_name, contact_email: s.contact_email, address: s.address, governing_law: s.governing_law }); setMsg('Legal pages saved.'); } catch(e:any){ setErr(e); } };
   return <>
-    {msg && <p className="mb-3 rounded-[12px] bg-green-50 p-3 text-sm font-medium text-green-800">{msg}</p>}
-    <p className="mb-3 rounded-[12px] bg-amber-50 p-3 text-sm text-amber-800">Have these texts reviewed by a qualified lawyer before going live.</p>
+    {msg && <p className="mb-3 rounded-[12px] bg-green-50 dark:bg-green-950 p-3 text-sm font-medium text-green-800 dark:text-green-300">{msg}</p>}
+    <p className="mb-3 rounded-[12px] bg-amber-50 p-3 text-sm text-amber-800 dark:text-amber-300">Have these texts reviewed by a qualified lawyer before going live.</p>
     {err && <div className="mb-3"><Err error={err} onRetry={load} /></div>}
     {loading ? <Spinner /> : <div className="space-y-4">
       <Card><CardHead title="Identity" /><div className="grid gap-3 p-5 sm:grid-cols-2">

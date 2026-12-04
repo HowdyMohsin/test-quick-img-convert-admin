@@ -1,10 +1,41 @@
 @tailwind base; @tailwind components; @tailwind utilities;
+
+/* ---- Theme tokens: light values are the exact palette used before. ----
+   Under a dark system theme the tokens flip, so every surface, text and
+   border using them goes dark automatically — light and dark, auto, no
+   toggle. The page background, sidebar, cards, inputs and tables all
+   use these tokens. */
+:root {
+  color-scheme: light;
+  --color-primary: 79 70 229;
+  --color-ink: 15 23 42;
+  --color-muted: 100 116 139;
+  --color-surface: 255 255 255;
+  --color-soft: 241 245 249;
+  --color-line: 226 232 240;
+  --color-page: 241 245 249;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --color-primary: 129 140 248;
+    --color-ink: 241 245 249;
+    --color-muted: 148 163 184;
+    --color-surface: 15 23 42;
+    --color-soft: 30 41 59;
+    --color-line: 51 65 85;
+    --color-page: 2 6 23;
+  }
+}
 html { -webkit-text-size-adjust: 100%; }
-body { background: #F1F5F9; color: #0F172A; }
-:focus-visible { outline: 2px solid #4F46E5; outline-offset: 2px; }
+body { background: rgb(var(--color-page)); color: rgb(var(--color-ink)); }
+:focus-visible { outline: 2px solid rgb(var(--color-primary)); outline-offset: 2px; }
 /* Table rows everywhere in the panel: gentle hover + smooth colour change. */
 tbody tr { transition: background-color 150ms ease; }
 tbody tr:hover { background-color: rgb(241 245 249 / 0.6); }
+@media (prefers-color-scheme: dark) {
+  tbody tr:hover { background-color: rgb(30 41 59 / 0.6); }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
