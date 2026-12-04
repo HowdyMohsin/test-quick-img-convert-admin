@@ -24,7 +24,10 @@ function LoginForm() {
     try {
       const j: any = await api('/admin/auth/login', { method: 'POST', body: { email, password, ...(needTotp ? { totp_code: totp } : {}) } });
       if (j.must_change_password) { setMustChange(true); setBusy(false); return; }
-      router.push(sp.get('next') || '/');
+      // Only accept a relative in-app redirect; anything else
+      // (absolute URL, protocol-relative //host) falls back to '/'.
+      const next = sp.get('next');
+      router.push(next && next.startsWith('/') && !next.startsWith('//') ? next : '/');
     } catch (e: any) {
       const ex = e as ApiException;
       if (ex.code === 'totp_required' || ex.code === 'totp_invalid') setNeedTotp(true);
@@ -34,7 +37,7 @@ function LoginForm() {
   };
   const changePw = async (e: React.FormEvent) => {
     e.preventDefault(); setErr('');
-    if (newPw.length < 12) { setErr('The new password must be at least 12 characters.'); return; }
+    if (newPw.length < 8) { setErr('The new password must be at least 8 characters.'); return; }
     if (newPw !== confirmPw) { setErr('The new passwords do not match.'); return; }
     setBusy(true);
     try { await api('/admin/auth/change-password', { method: 'POST', body: { current_password: password, new_password: newPw } }); router.push('/'); }
@@ -48,9 +51,9 @@ function LoginForm() {
       <Card className="p-6">
         {mustChange ? (
           <form onSubmit={changePw} className="space-y-4">
-            <p className="rounded-[12px] bg-amber-50 p-3 text-sm text-amber-800 dark:text-amber-300">This is your first sign-in. Choose a new password (at least 12 characters) before continuing.</p>
-            <Input label="New password" type="password" autoComplete="new-password" value={newPw} onChange={(e: any) => setNewPw(e.target.value)} required minLength={12} />
-            <Input label="Confirm new password" type="password" autoComplete="new-password" value={confirmPw} onChange={(e: any) => setConfirmPw(e.target.value)} required minLength={12} />
+            <p className="rounded-[12px] bg-amber-50 p-3 text-sm text-amber-800 dark:text-amber-300">This is your first sign-in. Choose a new password (at least 8 characters) before continuing.</p>
+            <Input label="New password" type="password" autoComplete="new-password" value={newPw} onChange={(e: any) => setNewPw(e.target.value)} required minLength={8} />
+            <Input label="Confirm new password" type="password" autoComplete="new-password" value={confirmPw} onChange={(e: any) => setConfirmPw(e.target.value)} required minLength={8} />
             {err && <p role="alert" className="text-sm font-medium text-danger">{err}</p>}
             <Btn type="submit" disabled={busy} className="w-full">{busy ? 'Saving…' : 'Set password and continue'}</Btn>
           </form>

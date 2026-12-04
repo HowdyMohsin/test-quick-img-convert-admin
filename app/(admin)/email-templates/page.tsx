@@ -76,6 +76,9 @@ export default function EmailTemplates() {
   const [loading, setLoading] = React.useState(true);
   const [msg, setMsg] = React.useState('');
   const [sel, setSel] = React.useState('welcome');
+  const [tplNotFound, setTplNotFound] = React.useState(false);
+  const [tplsLoaded, setTplsLoaded] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
   const [form, setForm] = React.useState({ subject:'', body:'' });
   const [uploadFile, setUploadFile] = React.useState<{ name: string; size: number } | null>(null);
   const [uploadErr, setUploadErr] = React.useState('');
@@ -84,9 +87,26 @@ export default function EmailTemplates() {
   const [copiedBody, setCopiedBody] = React.useState(false);
   const fileRef = React.useRef<HTMLInputElement>(null);
 
-  const load = () => { setLoading(true); get('/admin/settings/email').then((j:any)=>setTpls(j.items||j.templates||[])).catch(setErr).finally(()=>setLoading(false)); };
+  const load = () => { setLoading(true); get('/admin/settings/email').then((j:any)=>{ setTpls(j.items||j.templates||[]); setTplsLoaded(true); }).catch(setErr).finally(()=>setLoading(false)); };
   React.useEffect(load, []);
-  React.useEffect(()=>{ const t = tpls.find((x:any)=>x.key===sel); if (t) setForm({ subject: t.subject||'', body: t.body||'' }); setUploadFile(null); setUploadErr(''); }, [sel, tpls]);
+  // If the selected key is not in the backend list, clear the form
+  // instead of leaving the previous template's content on screen
+  // under the wrong key — a deleted / never-saved template must show
+  // empty fields and a plain note, never stale content.
+  React.useEffect(()=>{
+    if (!tplsLoaded) return;
+    const t = tpls.find((x:any)=>x.key===sel);
+    if (t) { setForm({ subject: t.subject||'', body: t.body||'' }); setTplNotFound(false); }
+    else { setForm({ subject:'', body:'' }); setTplNotFound(true); }
+    setUploadFile(null); setUploadErr('');
+  }, [sel, tpls, tplsLoaded]);
+
+  // Dropdown options come from the backend template list, so templates
+  // added in Settings appear and deleted ones disappear. Until the
+  // fetch has loaded, fall back to the 12 known keys.
+  const dropdownTpls = tplsLoaded
+    ? tpls.map((t:any)=>({ key: t.key, label: TEMPLATES.find((k)=>k.key===t.key)?.label || t.key }))
+    : TEMPLATES;
 
   const readUpload = (file: File | undefined | null) => {
     if (!file) return;
@@ -98,7 +118,14 @@ export default function EmailTemplates() {
     reader.readAsText(file);
   };
 
-  const saveTpl = async () => { try { await patch('/admin/settings/email', { templates: [{ key: sel, subject: form.subject, body: form.body }] }); setMsg(`Template "${sel}" saved.`); load(); } catch(e:any){ setErr(e); } };
+  const saveTpl = async () => {
+    setMsg(''); setErr(null);
+    // Never write (stale or empty) content under a key that does not
+    // exist on the backend — the template may have been deleted.
+    if (tplNotFound) { setErr({ message: 'Template not found — it may have been deleted.' }); return; }
+    setSaving(true);
+    try { await patch('/admin/settings/email', { templates: [{ key: sel, subject: form.subject, body: form.body }] }); setMsg(`Template "${sel}" saved.`); load(); } catch(e:any){ setErr(e); } finally { setSaving(false); }
+  };
 
   const copyCode = async () => { if (await copyToClipboard(SAMPLE_DATA.code)) { setCopiedCode(true); setTimeout(() => setCopiedCode(false), 1500); } };
   const copyBody = async () => { if (await copyToClipboard(form.body)) { setCopiedBody(true); setTimeout(() => setCopiedBody(false), 1500); } };
@@ -114,7 +141,8 @@ export default function EmailTemplates() {
     {loading ? <Spinner /> : <div className="grid items-start gap-4 lg:grid-cols-2">
       <Card><CardHead title="Message editor" sub="Placeholders: {name} {plan} {reference} {amount} {reason} {date} {link} {code}" />
         <div className="space-y-4 p-5">
-          <Select label="Template" value={sel} onChange={(e:any)=>setSel(e.target.value)}>{TEMPLATES.map(t=><option key={t.key} value={t.key}>{t.label}</option>)}</Select>
+          <Select label="Template" value={sel} onChange={(e:any)=>setSel(e.target.value)}>{dropdownTpls.map(t=><option key={t.key} value={t.key}>{t.label}</option>)}</Select>
+          {tplNotFound && <p role="alert" className="text-sm font-medium text-danger">Template not found — it may have been deleted.</p>}
           <Input label="Subject" value={form.subject} onChange={(e:any)=>setForm({...form,subject:e.target.value})} />
           <div>
             <span className="mb-1 block text-sm font-medium text-ink">Upload HTML file</span>
@@ -155,7 +183,7 @@ export default function EmailTemplates() {
             {PLACEHOLDERS.map((p) => <code key={p} className="rounded-md bg-soft px-1.5 py-0.5 font-mono text-xs text-ink">{p}</code>)}
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Btn onClick={saveTpl}>Save template</Btn>
+            <Btn onClick={saveTpl} disabled={saving || tplNotFound}>{saving ? 'Saving…' : 'Save template'}</Btn>
           </div></div></Card>
       <Card><CardHead title="Live preview" sub="What the user will receive — updates as you type" />
         <div className="bg-slate-100 dark:bg-slate-800 p-4 sm:p-5">

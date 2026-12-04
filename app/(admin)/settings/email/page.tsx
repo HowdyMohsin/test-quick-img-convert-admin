@@ -24,8 +24,8 @@ import { Card, CardHead, Btn, Input, Err, Spinner, Badge, Modal } from '@/compon
 // real value in place; nothing is cleared on focus.
 const SMTP_KEYS = ['smtp_host', 'smtp_port', 'smtp_user', 'smtp_password', 'smtp_from'];
 const RESEND_KEYS = ['resend_api_key', 'resend_from'];
-const OTP_KEYS = ['otp_verification_length', 'otp_reset_length', 'otp_expiry_minutes'];
-const OTP_DEFAULTS: Record<string, number> = { otp_verification_length: 6, otp_reset_length: 8, otp_expiry_minutes: 10 };
+const OTP_KEYS = ['otp_expiry_minutes'];
+const OTP_DEFAULTS: Record<string, number> = { otp_expiry_minutes: 10 };
 const SECRET_KEYS = ['smtp_password', 'resend_api_key'];
 
 // Sample data for the template preview in the Templates section —
@@ -98,9 +98,11 @@ export default function EmailSettings() {
       const src = { ...(j.smtp || {}), ...(j.resend || {}), ...(j.otp || {}), ...(j.settings || {}), ...j };
       const vals: any = {};
       for (const k of [...SMTP_KEYS, ...RESEND_KEYS]) vals[k] = src[k] ?? '';
-      // Code lengths and expiry are not secrets: show the effective
-      // default (6 / 8 digits, 10 minutes) until the owner saves a
-      // value of his own.
+      // Code expiry is not a secret: show the effective
+      // default (10 minutes) until the owner saves a
+      // value of his own. Code lengths are fixed
+      // (verification 6 digits, reset 8 digits) and are
+      // not editable here.
       for (const k of OTP_KEYS) {
         const v = src[k];
         vals[k] = (v === '' || v === undefined || v === null) ? OTP_DEFAULTS[k] : v;
@@ -162,6 +164,9 @@ export default function EmailSettings() {
     if (value === provider) return;
     const prev = provider;
     setProvider(value); setProviderErr(null); setProviderMsg('');
+    // The test message belongs to the previous provider — clear it
+    // when the provider changes so it never lingers under the new one.
+    setTestMsg(''); setTestErr(null);
     try {
       await patch('/admin/settings/email', { email_provider: value });
       setProviderMsg(value === 'smtp' ? 'SMTP is now the active provider.' : 'Resend is now the active provider.');
@@ -204,21 +209,31 @@ export default function EmailSettings() {
     setTestErr(null); setTestMsg('');
     try {
       const j:any = await post('/admin/settings/email/test', testTo.trim() ? { to_email: testTo.trim() } : {});
+      // Only report success when the backend actually sent the mail.
+      // A { sent: false } response must surface as an error, never as
+      // "A check message was sent…".
+      if (j.sent !== true) { setTestErr({ message: j.error || j.message || j.detail || 'Could not send the check email.' }); return; }
       const via = j.via === 'resend' ? 'Resend' : 'SMTP';
       setTestMsg(j.to ? `A check message was sent to ${j.to} via ${via}.` : `A check message was sent via ${via}.`);
     } catch(e:any){ setTestErr(e); }
   };
 
   // Templates: refresh only the template list (not the whole page), so
-  // unsaved provider / code-length edits above are never clobbered.
+  // unsaved provider / code edits above are never clobbered.
   const refreshTpls = () => {
     get('/admin/settings/email').then((j:any)=>setTpls(j.templates || j.items || [])).catch(setTplErr);
+  };
+  // Invalidate one template's cached versions so the next expand
+  // re-fetches them instead of showing a stale (possibly empty) list.
+  const invalidateVersions = (key: string) => {
+    setVersions((prev) => { const next = { ...prev }; delete next[key]; return next; });
   };
   // The template list is always rendered in its natural (backend) order.
   // Clicking a row only toggles its dropdown — it never reorders the list.
 
   const loadVersions = async (key: string) => {
-    if (versions[key]) return;
+    // Always re-fetch on expand: a cached list (including [] cached
+    // from an earlier 404) goes stale after an edit, save or delete.
     setVersionsLoading(key);
     try {
       const j:any = await get(`/admin/settings/email-templates/${key}/versions`);
@@ -256,8 +271,9 @@ export default function EmailSettings() {
       await del(`/admin/settings/email-templates/${key}`);
       if (selTpl === key) setSelTpl(null);
       if (openKey === key) setOpenKey(null);
+      invalidateVersions(key);
       setDeleteTarget(null);
-      setTplMsg(`Template "${key}" deleted. Its previous version was saved — restore it from the versions list.`);
+      setTplMsg(`Template "${key}" deleted. Its previous version was saved.`);
       refreshTpls();
     } catch(e:any){ setDeleteTarget(null); setTplErr(e); }
   };
@@ -332,17 +348,15 @@ export default function EmailSettings() {
         {resendErr && <p role="alert" className="text-sm font-medium text-danger">{resendErr.message || 'Could not save Resend settings.'}</p>}
         {testBlock}
       </div></Card>}
-      <Card><CardHead title="Verification code" sub="How many digits the email verification code and the password reset code have, and how long a code stays valid. Applies to new codes sent after saving." /><div className="space-y-3 p-5">
+      <Card><CardHead title="Verification code" sub="How long a verification or password reset code stays valid. Applies to new codes sent after saving." /><div className="space-y-3 p-5">
         <div className="grid grid-cols-2 gap-3">
-          <Input label="Verification code length" type="number" min={4} max={12} value={s.otp_verification_length ?? ''} onChange={(e:any)=>setS({...s, otp_verification_length: e.target.value})} placeholder="6" />
-          <Input label="Reset code length" type="number" min={4} max={12} value={s.otp_reset_length ?? ''} onChange={(e:any)=>setS({...s, otp_reset_length: e.target.value})} placeholder="8" />
           <Input label="OTP expiry time (minutes)" type="number" min={1} max={60} value={s.otp_expiry_minutes ?? ''} onChange={(e:any)=>setS({...s, otp_expiry_minutes: e.target.value})} placeholder="10" />
         </div>
-        <p className="text-xs text-muted">Each code is 4 to 12 digits. The verification code is sent at sign-up and sign-in; the reset code is sent when a password is forgotten. Codes expire after the minutes set here (1 to 60).</p>
+        <p className="text-xs text-muted">Codes expire after the minutes set here (1 to 60).</p>
         <div className="flex items-center gap-3"><Btn onClick={saveOtp}>Save code settings</Btn>{otpMsg && <p className="text-sm font-medium text-green-800 dark:text-green-300">{otpMsg}</p>}</div>
         {otpErr && <p role="alert" className="text-sm font-medium text-danger">{otpErr.message || 'Could not save code settings.'}</p>}
       </div></Card>
-      <Card><CardHead title="Templates" sub="Manage template names here. Add a name, or delete a template — its previous version is saved first, so you can restore it below. The test_email template is the default and cannot be deleted. The code itself is edited on the Email Templates page." /><div className="space-y-3 p-5">
+      <Card><CardHead title="Templates" sub="Manage template names here. Add a name, or delete a template — its previous version is saved first. The test_email template is the default and cannot be deleted. The code itself is edited on the Email Templates page." /><div className="space-y-3 p-5">
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-[220px] flex-1"><Input label="Template name" value={newKey} onChange={(e:any)=>setNewKey(e.target.value)} placeholder="e.g. welcome_reminder" /></div>
           <Btn onClick={addTpl}>Add template</Btn>
@@ -361,7 +375,7 @@ export default function EmailSettings() {
               return (
               <div key={t.key} className="overflow-hidden rounded-[12px] border border-line">
                 <div className="flex items-center gap-2 bg-soft px-3 py-2.5">
-                  <button type="button" aria-label={openKey===t.key ? 'Collapse template' : 'Expand template'} onClick={()=>toggleRow(t.key)} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink transition hover:bg-slate-200 dark:hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                  <button type="button" aria-label={openKey===t.key ? 'Collapse template' : 'Expand template'} onClick={()=>{ setSelTpl(t.key); toggleRow(t.key); }} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink transition hover:bg-slate-200 dark:hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: openKey===t.key ? 'rotate(180deg)' : 'none', transition: 'transform 150ms' }}><path d="m6 9 6 6 6-6" /></svg>
                   </button>
                   <button type="button" onClick={()=>{ setSelTpl(t.key); toggleRow(t.key); }} className="min-w-0 flex-1 text-left text-sm font-semibold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded">
@@ -466,7 +480,7 @@ export default function EmailSettings() {
         )}
       </div></Card>
       <Modal open={deleteTarget !== null} onClose={()=>setDeleteTarget(null)} title="Delete template?">
-        <p className="text-sm text-ink">Delete template &ldquo;{deleteTarget}&rdquo;? Its current version is saved first, so you can restore it from the versions list.</p>
+        <p className="text-sm text-ink">Delete template &ldquo;{deleteTarget}&rdquo;? Its current version is saved first.</p>
         <div className="mt-4 flex justify-end gap-2">
           <Btn variant="secondary" onClick={()=>setDeleteTarget(null)}>Cancel</Btn>
           <Btn variant="danger" onClick={()=>deleteTarget && deleteTpl(deleteTarget)}>Delete template</Btn>
