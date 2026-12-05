@@ -18,7 +18,7 @@ const TEMPLATES: { key: string; label: string }[] = [
   { key: 'subscription_ended', label: 'Subscription ended' },
 ];
 
-const PLACEHOLDERS = ['{name}','{plan}','{reference}','{amount}','{reason}','{date}','{link}','{code}'];
+const PLACEHOLDERS = ['{name}','{plan}','{reference}','{amount}','{reason}','{date}','{link}','{code}','{new_email}','{receipt_no}','{old_email}','{expiry_minutes}','{site_url}'];
 
 const SAMPLE_DATA: Record<string, string> = {
   code: '123456',
