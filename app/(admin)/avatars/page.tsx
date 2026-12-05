@@ -9,7 +9,7 @@ export default function Avatars() {
   const [label, setLabel] = React.useState(''); const [file, setFile] = React.useState<File | null>(null); const [fileInfo, setFileInfo] = React.useState('');
   const [delTarget, setDelTarget] = React.useState<any>(null); const [deleting, setDeleting] = React.useState(false);
   // Default avatars are illustrated file formats (owner-confirmed 2026-12-05):
-  // JPG, PNG, WEBP, GIF, SVG, PDF, BMP, TIFF, AVIF, ICO — 1:1 square, 1024x1024.
+  // JPG, PNG, WEBP, GIF, SVG, PDF, BMP, TIFF, AVIF, HEIC — 1:1 square, 1024x1024.
   // The page lists whatever the backend returns; this is only helper text.
   const onFile = (f: File | null) => { setFile(null); setFileInfo(''); if (!f) return;
     if (f.type !== 'image/png' && f.type !== 'image/jpeg') { setErr(new ApiException(0, { code: 'validation', message: 'Only PNG or JPG images are accepted.' })); return; }
@@ -30,7 +30,7 @@ export default function Avatars() {
     {err && <div className="mb-3"><Err error={err} onRetry={load} /></div>}
     <Card><CardHead title="Upload avatar" sub="Add a new default avatar users can pick. Square PNG or JPG, 1024x1024 recommended. The 10 defaults are illustrated file formats (JPG, PNG, WEBP, GIF, SVG, PDF, BMP, TIFF, AVIF, HEIC); to replace one, delete its row below and upload the new image." /><form onSubmit={upload} className="space-y-3 p-5">
       <div className="grid gap-3 sm:grid-cols-2"><Input label="Label" value={label} onChange={(e:any)=>setLabel(e.target.value)} required placeholder="e.g. JPG" />
-      <label className="block text-sm font-medium text-ink"><span className="mb-1 block">Image (PNG or JPG, square 1:1)</span><input id="avatar-file" type="file" accept="image/png,image/jpeg" required onChange={(e:any)=>{ onFile(e.target.files?.[0] || null); e.target.value = ''; }} className="w-full rounded-[12px] border border-line bg-surface px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary" />{fileInfo && <span className="mt-1 block text-xs text-muted">{file?.name} · {fileInfo}</span>}</label></div>
+      <label className="block text-sm font-medium text-ink"><span className="mb-1 block">Image (PNG or JPG, square 1:1)</span><input id="avatar-file" type="file" accept="image/png,image/jpeg" onChange={(e:any)=>{ onFile(e.target.files?.[0] || null); e.target.value = ''; }} className="w-full rounded-[12px] border border-line bg-surface px-3 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary" />{fileInfo && <span className="mt-1 block text-xs text-muted">{file?.name} · {fileInfo}</span>}</label></div>
       <Btn type="submit" disabled={!file || !label.trim()}>Upload avatar</Btn></form></Card>
     <Card className="mt-4"><CardHead title="Default avatars" sub="These are the avatars users can choose from on their account page. Exactly one should be the default." />
       {loading ? <Spinner /> : rows.length===0 ? <Empty title="No avatars yet" sub="The backend seeds 10 format avatars (avatar-jpg, avatar-png, avatar-webp, avatar-gif, avatar-svg, avatar-pdf, avatar-bmp, avatar-tiff, avatar-avif, avatar-heic), or upload the first one above." /> :
